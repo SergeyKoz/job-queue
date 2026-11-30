@@ -5,15 +5,38 @@ use csv_task_analyzer::parse_tasks;
 use std::collections::HashMap;
 use std::fs;
 
+use std::str::FromStr;
+
+#[derive(Debug, PartialEq)]
+enum Command {
+    Preview,
+}
+
+impl FromStr for Command {
+    type Err = String;
+
+    fn from_str(input: &str) -> Result<Self, Self::Err> {
+        match input {
+            "preview" => Ok(Command::Preview),
+            _ => Err(format!("Unknown command: {}", input)),
+        }
+    }
+}
+
 fn main() {
-    let path = std::env::args().nth(1).expect("No file were provided");
-    println!("Reading file: {}", path);
-    println!();
+    let command = std::env::args().nth(1).expect("No command were provided");
+    let command = command.parse::<Command>().unwrap();
 
-    let content = fs::read_to_string(&path).expect("Failed to read file");
-    let tasks_stat = parse_tasks(&content);
+    if command == Command::Preview {
+        let path = std::env::args().nth(2).expect("No file were provided");
+        println!("Reading file: {}", path);
+        println!();
 
-    render_tasks_stat(tasks_stat);
+        let content = fs::read_to_string(&path).expect("Failed to read file");
+        let tasks_stat = parse_tasks(&content);
+
+        render_tasks_stat(tasks_stat);
+    }
 }
 
 fn render_tasks_stat((task_stat, parse_errors): (HashMap<String, u32>, Vec<RowError>)) {

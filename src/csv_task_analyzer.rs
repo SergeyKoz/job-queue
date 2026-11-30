@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 struct TaskRow {
     kind: String,
@@ -56,8 +56,18 @@ fn parse_row(index: usize, row: &str) -> Result<TaskRow, RowError> {
 pub fn parse_tasks(content: &str) -> (HashMap<String, u32>, Vec<RowError>) {
     let mut tasks = Vec::new();
     let mut parse_errors = Vec::new();
+    let mut exist_rows = HashSet::new();
 
     for (index, row) in content.lines().enumerate() {
+        if !exist_rows.insert(row) {
+            parse_errors.push(RowError {
+                row: index + 1,
+                message: "Row already exists".to_string(),
+            });
+
+            continue;
+        }
+
         match parse_row(index + 1, row) {
             Ok(task) => tasks.push(task),
             Err(error) => parse_errors.push(error),
@@ -81,7 +91,7 @@ mod tests {
 
     #[test]
     fn parse_valid_tasks() {
-        let (parsed, _) = parse_tasks("kind1,1,1\nkind1,1,1\nkind2,1,1\nkind3,1,1");
+        let (parsed, _) = parse_tasks("kind1,1,2\nkind1,1,1\nkind2,1,1\nkind3,1,1");
         assert_eq!(parsed["kind1"], 2);
         assert_eq!(parsed["kind2"], 1);
         assert_eq!(parsed["kind3"], 1);
@@ -112,5 +122,15 @@ mod tests {
         assert_eq!(errors[6].message, "Priority '-1' is not a number");
         assert_eq!(errors[7].row, 9);
         assert_eq!(errors[7].message, "Max_attempts '-1' is not a number");
+    }
+
+    #[test]
+    fn filter_doubles() {
+        let (parsed, errors) = parse_tasks("kind1,1,1\nkind1,1,1");
+        assert_eq!(parsed.len(), 1);
+        assert_eq!(errors.len(), 1);
+        assert_eq!(parsed["kind1"], 1);
+        assert_eq!(errors[0].row, 2);
+        assert_eq!(errors[0].message, "Row already exists");
     }
 }
