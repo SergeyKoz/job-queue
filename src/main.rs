@@ -1,27 +1,11 @@
+mod common;
 mod csv_task_analyzer;
 
-use crate::csv_task_analyzer::RowError;
-use csv_task_analyzer::parse_tasks;
-use std::collections::HashMap;
+use crate::common::Command;
+use crate::csv_task_analyzer::parser::parse_tasks;
+use crate::csv_task_analyzer::renderer::render_tasks_stat;
+use crate::csv_task_analyzer::stat::count_tasks_stat;
 use std::fs;
-
-use std::str::FromStr;
-
-#[derive(Debug, PartialEq)]
-enum Command {
-    Preview,
-}
-
-impl FromStr for Command {
-    type Err = String;
-
-    fn from_str(input: &str) -> Result<Self, Self::Err> {
-        match input {
-            "preview" => Ok(Command::Preview),
-            _ => Err(format!("Unknown command: {}", input)),
-        }
-    }
-}
 
 fn main() {
     let command = std::env::args().nth(1).expect("No command were provided");
@@ -33,35 +17,9 @@ fn main() {
         println!();
 
         let content = fs::read_to_string(&path).expect("Failed to read file");
-        let tasks_stat = parse_tasks(&content);
+        let (tasks, errors) = parse_tasks(&content);
+        let stat = count_tasks_stat(&tasks);
 
-        render_tasks_stat(tasks_stat);
-    }
-}
-
-fn render_tasks_stat((task_stat, parse_errors): (HashMap<String, u32>, Vec<RowError>)) {
-    for error in &parse_errors {
-        println!("line {}: {}", error.row, error.message);
-    }
-
-    println!();
-
-    let valid: u32 = task_stat.values().sum();
-    let invalid = parse_errors.len();
-
-    println!(
-        "total: {}, valid: {}, invalid: {}",
-        valid + invalid as u32,
-        valid,
-        invalid
-    );
-
-    println!("by kind:");
-
-    let mut kinds: Vec<&String> = task_stat.keys().collect();
-    kinds.sort();
-
-    for kind in kinds {
-        println!("  {}: {}", kind, task_stat[kind]);
+        println!("{}", render_tasks_stat(&stat, &errors));
     }
 }
