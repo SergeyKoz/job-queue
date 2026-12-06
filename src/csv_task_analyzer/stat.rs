@@ -2,13 +2,13 @@ use super::ImportStats;
 use super::TaskRow;
 use std::collections::HashMap;
 
-pub fn count_tasks_stat(tasks: &[TaskRow]) -> ImportStats {
+pub fn count_tasks_stat(tasks: &[TaskRow]) -> ImportStats<'_> {
     let mut stat = HashMap::new();
     let mut max_max_attempts = 0;
     let mut priority_sum = 0;
 
     for task in tasks {
-        *stat.entry(task.kind.clone()).or_insert(0) += 1;
+        *stat.entry(task.kind.as_str()).or_insert(0) += 1;
 
         if task.max_attempts > max_max_attempts {
             max_max_attempts = task.max_attempts
@@ -62,11 +62,7 @@ mod tests {
 
         assert_eq!(
             stat.task_stat,
-            HashMap::from([
-                ("kind1".to_string(), 2),
-                ("kind2".to_string(), 1),
-                ("kind3".to_string(), 1)
-            ])
+            HashMap::from([("kind1", 2), ("kind2", 1), ("kind3", 1)])
         );
         assert_eq!(stat.average_priority, 1.0);
         assert_eq!(stat.max_max_attempts, 2);

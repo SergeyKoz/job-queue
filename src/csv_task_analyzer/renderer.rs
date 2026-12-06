@@ -1,7 +1,14 @@
 use super::ImportStats;
 use super::RowError;
 
-pub fn render_tasks_stat(stat: &ImportStats, parse_errors: &[RowError]) -> String {
+pub fn render_tasks_stat(
+    ImportStats {
+        task_stat,
+        average_priority,
+        max_max_attempts,
+    }: &ImportStats,
+    parse_errors: &[RowError],
+) -> String {
     let mut out = String::new();
 
     for error in parse_errors {
@@ -10,7 +17,7 @@ pub fn render_tasks_stat(stat: &ImportStats, parse_errors: &[RowError]) -> Strin
 
     out.push('\n');
 
-    let valid: u32 = stat.task_stat.values().sum();
+    let valid: u32 = task_stat.values().sum();
     let invalid = parse_errors.len();
 
     out.push_str(&format!(
@@ -18,17 +25,18 @@ pub fn render_tasks_stat(stat: &ImportStats, parse_errors: &[RowError]) -> Strin
         valid + invalid as u32,
         valid,
         invalid,
-        stat.average_priority,
-        stat.max_max_attempts
+        average_priority,
+        max_max_attempts
     ));
 
     out.push_str("by kind:\n");
 
-    let mut kinds: Vec<&String> = stat.task_stat.keys().collect();
-    kinds.sort();
+    let mut kinds: Vec<_> = task_stat.iter().collect();
 
-    for kind in kinds {
-        out.push_str(&format!("  {}: {}\n", kind, stat.task_stat[kind]));
+    kinds.sort_by_key(|&(kind, _)| kind);
+
+    for (kind, count) in kinds {
+        out.push_str(&format!("  {}: {}\n", kind, count));
     }
 
     out
@@ -42,11 +50,7 @@ mod tests {
     #[test]
     fn render_tasks_stat_test() {
         let task_stat = ImportStats {
-            task_stat: HashMap::from([
-                ("kind3".to_string(), 1),
-                ("kind1".to_string(), 2),
-                ("kind2".to_string(), 1),
-            ]),
+            task_stat: HashMap::from([("kind3", 1), ("kind1", 2), ("kind2", 1)]),
             average_priority: 1.1,
             max_max_attempts: 2,
         };

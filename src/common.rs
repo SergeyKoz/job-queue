@@ -3,6 +3,7 @@ use std::str::FromStr;
 #[derive(Debug, PartialEq)]
 pub enum Command {
     Preview,
+    Find,
 }
 
 impl FromStr for Command {
@@ -11,6 +12,7 @@ impl FromStr for Command {
     fn from_str(input: &str) -> Result<Self, Self::Err> {
         match input {
             "preview" => Ok(Command::Preview),
+            "find" => Ok(Command::Find),
             _ => Err(format!("Unknown command: {}", input)),
         }
     }
