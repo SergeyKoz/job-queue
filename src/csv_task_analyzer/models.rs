@@ -13,8 +13,8 @@ pub struct TaskRow {
     pub max_attempts: u32,
 }
 
-pub struct ImportStats {
-    pub task_stat: HashMap<String, u32>,
+pub struct ImportStats<'a> {
+    pub task_stat: HashMap<&'a str, u32>,
     pub average_priority: f32,
     pub max_max_attempts: u32,
 }
