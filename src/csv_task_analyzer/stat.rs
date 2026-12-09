@@ -35,7 +35,7 @@ mod tests {
 
     #[test]
     fn count_tasks_stat_test() {
-        let stat = count_tasks_stat(&[
+        let tasks = [
             TaskRow {
                 kind: String::from("kind1"),
                 priority: 1,
@@ -56,7 +56,9 @@ mod tests {
                 priority: 1,
                 max_attempts: 1,
             },
-        ]);
+        ];
+
+        let stat = count_tasks_stat(&tasks);
 
         assert_eq!(
             stat.task_stat,
@@ -67,6 +69,10 @@ mod tests {
             ])
         );
         assert_eq!(stat.average_priority, 1.0);
+        assert_eq!(stat.max_max_attempts, 2);
+
+        // calculate stat with same collection
+        let stat = count_tasks_stat(&tasks);
         assert_eq!(stat.max_max_attempts, 2);
     }
 }
