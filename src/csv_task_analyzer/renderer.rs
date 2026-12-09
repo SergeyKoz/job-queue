@@ -1,7 +1,7 @@
+use super::ImportStats;
 use super::RowError;
-use std::collections::HashMap;
 
-pub fn render_tasks_stat(task_stat: &HashMap<String, u32>, parse_errors: &Vec<RowError>) -> String {
+pub fn render_tasks_stat(stat: &ImportStats, parse_errors: &[RowError]) -> String {
     let mut out = String::new();
 
     for error in parse_errors {
@@ -10,23 +10,25 @@ pub fn render_tasks_stat(task_stat: &HashMap<String, u32>, parse_errors: &Vec<Ro
 
     out.push('\n');
 
-    let valid: u32 = task_stat.values().sum();
+    let valid: u32 = stat.task_stat.values().sum();
     let invalid = parse_errors.len();
 
     out.push_str(&format!(
-        "total: {}, valid: {}, invalid: {}\n",
+        "total: {}, valid: {}, invalid: {}, average_priority: {}, max_max_attempts {}\n",
         valid + invalid as u32,
         valid,
-        invalid
+        invalid,
+        stat.average_priority,
+        stat.max_max_attempts
     ));
 
     out.push_str("by kind:\n");
 
-    let mut kinds: Vec<&String> = task_stat.keys().collect();
+    let mut kinds: Vec<&String> = stat.task_stat.keys().collect();
     kinds.sort();
 
     for kind in kinds {
-        out.push_str(&format!("  {}: {}\n", kind, task_stat[kind]));
+        out.push_str(&format!("  {}: {}\n", kind, stat.task_stat[kind]));
     }
 
     out
@@ -35,14 +37,19 @@ pub fn render_tasks_stat(task_stat: &HashMap<String, u32>, parse_errors: &Vec<Ro
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::collections::HashMap;
 
     #[test]
     fn render_tasks_stat_test() {
-        let task_stat = HashMap::from([
-            ("kind3".to_string(), 1),
-            ("kind1".to_string(), 2),
-            ("kind2".to_string(), 1),
-        ]);
+        let task_stat = ImportStats {
+            task_stat: HashMap::from([
+                ("kind3".to_string(), 1),
+                ("kind1".to_string(), 2),
+                ("kind2".to_string(), 1),
+            ]),
+            average_priority: 1.1,
+            max_max_attempts: 2,
+        };
 
         let parse_errors = vec![
             RowError {
@@ -61,7 +68,7 @@ mod tests {
             "line 2: Empty row\n",
             "line 3: Max_attempts 'many' is not a number\n",
             "\n",
-            "total: 6, valid: 4, invalid: 2\n",
+            "total: 6, valid: 4, invalid: 2, average_priority: 1.1, max_max_attempts 2\n",
             "by kind:\n",
             "  kind1: 2\n",
             "  kind2: 1\n",
@@ -73,12 +80,19 @@ mod tests {
 
     #[test]
     fn empty_stat_test() {
-        let task_stat = HashMap::new();
+        let task_stat = ImportStats {
+            task_stat: HashMap::new(),
+            average_priority: 0.0,
+            max_max_attempts: 0,
+        };
         let parse_errors: Vec<RowError> = Vec::new();
-
         let output = render_tasks_stat(&task_stat, &parse_errors);
 
-        let expected = concat!("\n", "total: 0, valid: 0, invalid: 0\n", "by kind:\n",);
+        let expected = concat!(
+            "\n",
+            "total: 0, valid: 0, invalid: 0, average_priority: 0, max_max_attempts 0\n",
+            "by kind:\n",
+        );
 
         assert_eq!(output, expected);
     }

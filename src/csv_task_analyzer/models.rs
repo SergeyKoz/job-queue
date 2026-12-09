@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 #[derive(PartialEq, Debug)]
 pub struct RowError {
     pub row: usize,
@@ -7,8 +9,12 @@ pub struct RowError {
 #[derive(PartialEq, Debug)]
 pub struct TaskRow {
     pub kind: String,
-    #[allow(dead_code)]
     pub priority: u32,
-    #[allow(dead_code)]
     pub max_attempts: u32,
+}
+
+pub struct ImportStats {
+    pub task_stat: HashMap<String, u32>,
+    pub average_priority: f32,
+    pub max_max_attempts: u32,
 }
