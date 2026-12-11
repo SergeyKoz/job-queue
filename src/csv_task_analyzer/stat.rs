@@ -2,19 +2,19 @@ use super::ImportStats;
 use super::TaskRow;
 use std::collections::HashMap;
 
-pub fn count_tasks_stat(tasks: &[TaskRow]) -> ImportStats<'_> {
+pub fn count_tasks_stat<'a>(tasks: &[TaskRow<'a>]) -> ImportStats<'a> {
     let mut stat = HashMap::new();
     let mut max_max_attempts = 0;
-    let mut priority_sum = 0;
+    let mut priority_sum: u32 = 0;
 
-    for task in tasks {
-        *stat.entry(task.kind.as_str()).or_insert(0) += 1;
+    for TaskRow { job } in tasks {
+        *stat.entry(job.kind).or_insert(0) += 1;
 
-        if task.max_attempts > max_max_attempts {
-            max_max_attempts = task.max_attempts
+        if job.max_attempts > max_max_attempts {
+            max_max_attempts = job.max_attempts
         }
 
-        priority_sum += task.priority;
+        priority_sum += job.priority as u32;
     }
 
     let average_priority: f32 = if !stat.is_empty() {
@@ -32,29 +32,38 @@ pub fn count_tasks_stat(tasks: &[TaskRow]) -> ImportStats<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::job::NewJob;
 
     #[test]
     fn count_tasks_stat_test() {
         let tasks = [
             TaskRow {
-                kind: String::from("kind1"),
-                priority: 1,
-                max_attempts: 2,
+                job: NewJob {
+                    kind: "kind1",
+                    priority: 1,
+                    max_attempts: 2,
+                },
             },
             TaskRow {
-                kind: String::from("kind1"),
-                priority: 1,
-                max_attempts: 1,
+                job: NewJob {
+                    kind: "kind1",
+                    priority: 1,
+                    max_attempts: 1,
+                },
             },
             TaskRow {
-                kind: String::from("kind2"),
-                priority: 1,
-                max_attempts: 1,
+                job: NewJob {
+                    kind: "kind2",
+                    priority: 1,
+                    max_attempts: 1,
+                },
             },
             TaskRow {
-                kind: String::from("kind3"),
-                priority: 1,
-                max_attempts: 1,
+                job: NewJob {
+                    kind: "kind3",
+                    priority: 1,
+                    max_attempts: 1,
+                },
             },
         ];
 
