@@ -1,8 +1,9 @@
 use super::RowError;
 use super::TaskRow;
+use crate::job::NewJob;
 use std::collections::HashSet;
 
-fn parse_row(index: usize, row: &str) -> Result<TaskRow, RowError> {
+fn parse_row(index: usize, row: &str) -> Result<TaskRow<'_>, RowError> {
     let fields: Vec<&str> = row.split(',').collect();
 
     if row.trim().is_empty() {
@@ -28,20 +29,26 @@ fn parse_row(index: usize, row: &str) -> Result<TaskRow, RowError> {
         });
     }
 
-    Ok(TaskRow {
-        kind: kind.to_string(),
-        priority: fields[1].trim().parse().map_err(|_| RowError {
+    let priority = fields[1].trim().parse().map_err(|_| RowError {
+        row: index,
+        message: format!("Priority '{}' is not a number", fields[1]),
+    })?;
+
+    let max_attempts = fields[2].trim().parse().map_err(|_| RowError {
+        row: index,
+        message: format!("Max_attempts '{}' is not a number", fields[2]),
+    })?;
+
+    match NewJob::new(kind, priority, max_attempts) {
+        Ok(new_job) => Ok(TaskRow { job: new_job }),
+        Err(err) => Err(RowError {
             row: index,
-            message: format!("Priority '{}' is not a number", fields[1]),
-        })?,
-        max_attempts: fields[2].trim().parse().map_err(|_| RowError {
-            row: index,
-            message: format!("Max_attempts '{}' is not a number", fields[2]),
-        })?,
-    })
+            message: err.to_string(),
+        }),
+    }
 }
 
-pub fn parse_tasks(content: &str) -> (Vec<TaskRow>, Vec<RowError>) {
+pub fn parse_tasks(content: &str) -> (Vec<TaskRow<'_>>, Vec<RowError>) {
     let mut tasks = Vec::new();
     let mut parse_errors = Vec::new();
     let mut exist_rows = HashSet::new();
@@ -79,24 +86,32 @@ mod tests {
             parsed,
             [
                 TaskRow {
-                    kind: String::from("kind1"),
-                    priority: 1,
-                    max_attempts: 2,
+                    job: NewJob {
+                        kind: "kind1",
+                        priority: 1,
+                        max_attempts: 2,
+                    }
                 },
                 TaskRow {
-                    kind: String::from("kind1"),
-                    priority: 1,
-                    max_attempts: 1,
+                    job: NewJob {
+                        kind: "kind1",
+                        priority: 1,
+                        max_attempts: 1,
+                    }
                 },
                 TaskRow {
-                    kind: String::from("kind2"),
-                    priority: 1,
-                    max_attempts: 1,
+                    job: NewJob {
+                        kind: "kind2",
+                        priority: 1,
+                        max_attempts: 1,
+                    }
                 },
                 TaskRow {
-                    kind: String::from("kind3"),
-                    priority: 1,
-                    max_attempts: 1,
+                    job: NewJob {
+                        kind: "kind3",
+                        priority: 1,
+                        max_attempts: 1,
+                    }
                 }
             ]
         );
@@ -111,9 +126,11 @@ mod tests {
         assert_eq!(
             parsed,
             [TaskRow {
-                kind: String::from("kind1"),
-                priority: 1,
-                max_attempts: 1,
+                job: NewJob {
+                    kind: "kind1",
+                    priority: 1,
+                    max_attempts: 1,
+                }
             }]
         );
 
@@ -163,9 +180,11 @@ mod tests {
         assert_eq!(
             parsed,
             [TaskRow {
-                kind: String::from("kind1"),
-                priority: 1,
-                max_attempts: 1,
+                job: NewJob {
+                    kind: "kind1",
+                    priority: 1,
+                    max_attempts: 1,
+                }
             }]
         );
 
