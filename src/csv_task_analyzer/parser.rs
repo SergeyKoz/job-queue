@@ -75,6 +75,7 @@ pub fn parse_tasks(content: &str) -> (Vec<TaskRow<'_>>, Vec<RowError>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::job::Priority;
 
     #[test]
     fn parse_valid_tasks() {
@@ -88,28 +89,28 @@ mod tests {
                 TaskRow {
                     job: NewJob {
                         kind: "kind1",
-                        priority: 1,
+                        priority: Priority::new(1).expect("Test err"),
                         max_attempts: 2,
                     }
                 },
                 TaskRow {
                     job: NewJob {
                         kind: "kind1",
-                        priority: 1,
+                        priority: Priority::new(1).expect("Test err"),
                         max_attempts: 1,
                     }
                 },
                 TaskRow {
                     job: NewJob {
                         kind: "kind2",
-                        priority: 1,
+                        priority: Priority::new(1).expect("Test err"),
                         max_attempts: 1,
                     }
                 },
                 TaskRow {
                     job: NewJob {
                         kind: "kind3",
-                        priority: 1,
+                        priority: Priority::new(1).expect("Test err"),
                         max_attempts: 1,
                     }
                 }
@@ -128,7 +129,7 @@ mod tests {
             [TaskRow {
                 job: NewJob {
                     kind: "kind1",
-                    priority: 1,
+                    priority: Priority::new(1).expect("Test err"),
                     max_attempts: 1,
                 }
             }]
@@ -182,7 +183,7 @@ mod tests {
             [TaskRow {
                 job: NewJob {
                     kind: "kind1",
-                    priority: 1,
+                    priority: Priority::new(1).expect("Test err"),
                     max_attempts: 1,
                 }
             }]

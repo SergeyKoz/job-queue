@@ -7,6 +7,8 @@ use crate::common::Command;
 use crate::csv_task_analyzer::parser::parse_tasks;
 use crate::csv_task_analyzer::renderer::render_tasks_stat;
 use crate::csv_task_analyzer::stat::count_tasks_stat;
+use crate::job::run_all_jobs;
+use crate::job::Job;
 use crate::query::run;
 use crate::query::top_priority;
 use crate::query::TaskQuery;
@@ -54,6 +56,12 @@ fn main() {
         let path = std::env::args().nth(2).expect("No file were provided");
         println!("Reading file: {}", path);
 
-        // let (tasks, _) = load_tasks(&path);
+        let content = fs::read_to_string(path).expect("Failed to read file");
+        let (tasks, _) = parse_tasks(&content);
+
+        let jobs = tasks.into_iter().map(|row| Job::new(row.job)).collect();
+
+        let done = run_all_jobs(jobs);
+        println!("Done jobs: {}", done.len());
     }
 }

@@ -14,7 +14,7 @@ pub fn count_tasks_stat<'a>(tasks: &[TaskRow<'a>]) -> ImportStats<'a> {
             max_max_attempts = job.max_attempts
         }
 
-        priority_sum += job.priority as u32;
+        priority_sum += job.priority.get() as u32;
     }
 
     let average_priority: f32 = if !stat.is_empty() {
@@ -32,7 +32,7 @@ pub fn count_tasks_stat<'a>(tasks: &[TaskRow<'a>]) -> ImportStats<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::job::NewJob;
+    use crate::job::{NewJob, Priority};
 
     #[test]
     fn count_tasks_stat_test() {
@@ -40,28 +40,28 @@ mod tests {
             TaskRow {
                 job: NewJob {
                     kind: "kind1",
-                    priority: 1,
+                    priority: Priority::new(1).expect("Test err"),
                     max_attempts: 2,
                 },
             },
             TaskRow {
                 job: NewJob {
                     kind: "kind1",
-                    priority: 1,
+                    priority: Priority::new(1).expect("Test err"),
                     max_attempts: 1,
                 },
             },
             TaskRow {
                 job: NewJob {
                     kind: "kind2",
-                    priority: 1,
+                    priority: Priority::new(1).expect("Test err"),
                     max_attempts: 1,
                 },
             },
             TaskRow {
                 job: NewJob {
                     kind: "kind3",
-                    priority: 1,
+                    priority: Priority::new(1).expect("Test err"),
                     max_attempts: 1,
                 },
             },
