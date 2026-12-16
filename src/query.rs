@@ -88,7 +88,7 @@ mod tests {
                 Some(TaskRow {
                     job: NewJob {
                         kind: "report",
-                        priority: Priority::new(100).expect("Test err"),
+                        priority: Priority::new(10).expect("Test err"),
                         max_attempts: 2,
                     },
                 }),
@@ -199,7 +199,7 @@ mod tests {
             TaskRow {
                 job: NewJob {
                     kind: "sms",
-                    priority: Priority::new(10).expect("Test err"),
+                    priority: Priority::new(9).expect("Test err"),
                     max_attempts: 5,
                 },
             },
@@ -220,7 +220,7 @@ mod tests {
             TaskRow {
                 job: NewJob {
                     kind: "report",
-                    priority: Priority::new(100).expect("Test err"),
+                    priority: Priority::new(10).expect("Test err"),
                     max_attempts: 2,
                 },
             },
