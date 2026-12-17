@@ -1,0 +1,16 @@
+[package]
+name = "job-queue"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+thiserror = "2.0.21"
+uuid = { version = "1.29.0", features = ["v4"] }
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+
+[[example]]
+name = "slides"
+path = "examples/src/main.rs"
