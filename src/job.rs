@@ -47,7 +47,7 @@ pub struct NewJob<'a> {
     pub max_attempts: u8,
 }
 
-#[derive(Debug)]
+#[derive(PartialEq, Debug)]
 pub enum ValidationError {
     EmptyKind,
     PriorityOutOfRange(u8),
@@ -68,11 +68,9 @@ impl fmt::Display for ValidationError {
     }
 }
 
-#[derive(Debug)]
+#[derive(PartialEq, Debug)]
 pub struct TransitionError {
-    #[expect(dead_code)]
     pub action: &'static str,
-    #[expect(dead_code)]
     pub from: &'static str,
 }
 
@@ -96,14 +94,6 @@ impl<'a> NewJob<'a> {
             max_attempts,
         })
     }
-}
-
-pub struct Job<'a> {
-    id: JobId,
-    task: NewJob<'a>,
-    attempts: u8,
-    status: JobStatus,
-    history: Vec<JobEvent>,
 }
 
 #[derive(PartialEq, Debug)]
@@ -144,6 +134,14 @@ pub enum JobEvent {
     Failed { attempt: u8, error: String },
     DeadLettered { error: String },
     Cancelled,
+}
+
+pub struct Job<'a> {
+    id: JobId,
+    task: NewJob<'a>,
+    attempts: u8,
+    status: JobStatus,
+    history: Vec<JobEvent>,
 }
 
 impl Job<'_> {
@@ -280,6 +278,22 @@ impl JobProcessor {
         }
         done
     }
+}
+
+pub fn calc_jobs_stat(jobs: &[Job]) -> (u32, u32, u32) {
+    let dead_lettered = jobs
+        .iter()
+        .filter(|job| matches!(job.status(), JobStatus::DeadLettered { .. }))
+        .count() as u32;
+
+    let succeeded = jobs
+        .iter()
+        .filter(|job| matches!(job.status(), JobStatus::Succeeded))
+        .count() as u32;
+
+    let attempts: u32 = jobs.iter().map(|job| job.attempts() as u32).sum();
+
+    (succeeded, dead_lettered, attempts)
 }
 
 #[cfg(test)]
@@ -445,5 +459,158 @@ mod tests {
                 JobEvent::Cancelled
             ]
         );
+    }
+
+    #[test]
+    fn new_job_validate() {
+        assert!(NewJob::new("email_send", 0, 1).is_ok());
+        assert!(NewJob::new("email_send", 10, 255).is_ok());
+        assert_eq!(
+            NewJob::new("", 3, 2).unwrap_err(),
+            ValidationError::EmptyKind
+        );
+        assert_eq!(
+            NewJob::new("email_send", 11, 2).unwrap_err(),
+            ValidationError::PriorityOutOfRange(11)
+        );
+        assert_eq!(
+            NewJob::new("email_send", 3, 0).unwrap_err(),
+            ValidationError::AttemptsOutOfRange(0)
+        );
+    }
+
+    fn make_action(job: &mut Job, action: &str) -> Result<(), TransitionError> {
+        match action {
+            "start" => job.start(WorkerId::generate()),
+            "succeed" => job.succeed(),
+            "fail" => job.fail("err"),
+            "cancel" => job.cancel(),
+            other => panic!("unknown action {other}"),
+        }
+    }
+
+    fn assert_transition_ok(job: &mut Job, action: &str) {
+        assert!(make_action(job, action).is_ok());
+    }
+
+    fn assert_transition_err(job: &mut Job, action: &'static str, from: &'static str) {
+        assert_eq!(
+            make_action(job, action),
+            Err(TransitionError { action, from }),
+        );
+    }
+
+    #[test]
+    fn test_status_transitions_from_pending() {
+        let make = || {
+            let job = create_job("test", 1);
+            assert_eq!(job.status(), &JobStatus::Pending);
+
+            job
+        };
+
+        assert_transition_ok(&mut make(), "start");
+        assert_transition_err(&mut make(), "succeed", "pending");
+        assert_transition_err(&mut make(), "fail", "pending");
+        assert_transition_err(&mut make(), "cancel", "pending");
+    }
+
+    #[test]
+    fn test_status_transitions_from_running() {
+        let make = || {
+            let mut job = create_job("test", 1);
+            let worker = WorkerId::generate();
+            job.start(worker).unwrap();
+            assert_eq!(job.status(), &JobStatus::Running { worker });
+
+            job
+        };
+
+        assert_transition_err(&mut make(), "start", "running");
+        assert_transition_ok(&mut make(), "succeed");
+        assert_transition_ok(&mut make(), "fail");
+        assert_transition_ok(&mut make(), "cancel");
+    }
+
+    #[test]
+    fn test_status_transitions_from_succeed() {
+        let make = || {
+            let mut job = create_job("test", 1);
+            let worker = WorkerId::generate();
+            job.start(worker).unwrap();
+            job.succeed().unwrap();
+            assert_eq!(job.status(), &JobStatus::Succeeded);
+
+            job
+        };
+
+        assert_transition_err(&mut make(), "start", "succeeded");
+        assert_transition_err(&mut make(), "succeed", "succeeded");
+        assert_transition_err(&mut make(), "fail", "succeeded");
+        assert_transition_err(&mut make(), "cancel", "succeeded");
+    }
+
+    #[test]
+    fn test_status_transitions_from_failed() {
+        let make = || {
+            let mut job = create_job("test", 2);
+            let worker = WorkerId::generate();
+            job.start(worker).unwrap();
+            job.fail("fail").unwrap();
+            assert_eq!(
+                job.status(),
+                &JobStatus::Failed {
+                    error: "fail".to_string()
+                }
+            );
+
+            job
+        };
+
+        assert_transition_ok(&mut make(), "start");
+        assert_transition_err(&mut make(), "succeed", "failed");
+        assert_transition_err(&mut make(), "fail", "failed");
+        assert_transition_err(&mut make(), "cancel", "failed");
+    }
+
+    #[test]
+    fn test_status_transitions_from_dead_lettered() {
+        let make = || {
+            let mut job = create_job("test", 1);
+            let worker = WorkerId::generate();
+            job.start(worker).unwrap();
+            job.fail("fail").unwrap();
+            assert_eq!(
+                job.status(),
+                &JobStatus::DeadLettered {
+                    error: "fail".to_string()
+                }
+            );
+
+            job
+        };
+
+        assert_transition_err(&mut make(), "start", "dead_lettered");
+        assert_transition_err(&mut make(), "succeed", "dead_lettered");
+        assert_transition_err(&mut make(), "fail", "dead_lettered");
+        assert_transition_err(&mut make(), "cancel", "dead_lettered");
+    }
+
+    #[test]
+    fn test_status_transitions_from_dead_canceled() {
+        let make = || {
+            let mut job = create_job("test", 1);
+            let worker = WorkerId::generate();
+            job.start(worker).unwrap();
+            job.cancel().unwrap();
+            assert_eq!(job.status(), &JobStatus::Canceled);
+
+            job
+        };
+
+        assert_transition_err(&mut make(), "start", "canceled");
+        assert_transition_err(&mut make(), "succeed", "canceled");
+        assert_transition_err(&mut make(), "fail", "canceled");
+        assert_transition_err(&mut make(), "cancel", "canceled");
     }
 }

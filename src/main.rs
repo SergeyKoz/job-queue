@@ -7,8 +7,7 @@ use crate::common::Command;
 use crate::csv_task_analyzer::parser::parse_tasks;
 use crate::csv_task_analyzer::renderer::render_tasks_stat;
 use crate::csv_task_analyzer::stat::count_tasks_stat;
-use crate::job::JobProcessor;
-use crate::job::{Handler, Job, WorkerId};
+use crate::job::{calc_jobs_stat, Handler, Job, JobProcessor, WorkerId};
 use crate::query::run;
 use crate::query::top_priority;
 use crate::query::TaskQuery;
@@ -72,10 +71,15 @@ fn main() {
         let processor = JobProcessor::new(handler, WorkerId::generate());
         let done = processor.run_all(jobs);
 
-        println!("Done jobs: {}", done.len());
-        let job = done.first().expect("No task finished");
+        let first = done.first().expect("No task");
+        println!("{:?}", first.id());
+        println!("{:?}", first.history());
 
-        println!("{:?}", job.id());
-        println!("{:?}", job.history());
+        let (succeeded, dead_lettered, attempts) = calc_jobs_stat(&done);
+
+        println!(
+            "{} задача Succeeded, {} DeadLettered {} спроб загалом",
+            succeeded, dead_lettered, attempts
+        );
     }
 }
