@@ -1,6 +1,6 @@
-use super::RowError;
-use super::TaskRow;
-use crate::job::NewJob;
+use crate::domain::import::NewJob;
+use crate::domain::import::RowError;
+use crate::domain::import::TaskRow;
 use std::collections::HashSet;
 
 fn parse_row(index: usize, row: &str) -> Result<TaskRow<'_>, RowError> {
@@ -75,7 +75,7 @@ pub fn parse_tasks(content: &str) -> (Vec<TaskRow<'_>>, Vec<RowError>) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::job::Priority;
+    use crate::domain::import::Priority;
 
     #[test]
     fn parse_valid_tasks() {

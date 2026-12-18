@@ -1,5 +1,5 @@
-use super::ImportStats;
-use super::TaskRow;
+use crate::domain::import::ImportStats;
+use crate::domain::TaskRow;
 use std::collections::HashMap;
 
 pub fn count_tasks_stat<'a>(tasks: &[TaskRow<'a>]) -> ImportStats<'a> {
@@ -32,7 +32,7 @@ pub fn count_tasks_stat<'a>(tasks: &[TaskRow<'a>]) -> ImportStats<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::job::{NewJob, Priority};
+    use crate::domain::import::{NewJob, Priority};
 
     #[test]
     fn count_tasks_stat_test() {

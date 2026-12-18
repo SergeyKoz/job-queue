@@ -1,16 +1,17 @@
-mod common;
-mod csv_task_analyzer;
-mod job;
-mod query;
+mod application;
+mod domain;
+mod infrastructure;
 
-use crate::common::Command;
-use crate::csv_task_analyzer::parser::parse_tasks;
-use crate::csv_task_analyzer::renderer::render_tasks_stat;
-use crate::csv_task_analyzer::stat::count_tasks_stat;
-use crate::job::{calc_jobs_stat, Handler, Job, JobProcessor, WorkerId};
-use crate::query::run;
-use crate::query::top_priority;
-use crate::query::TaskQuery;
+use crate::infrastructure::Command;
+
+use crate::application::jobs_processor::{Handler, JobProcessor};
+use crate::application::jobs_stat::calc_jobs_stat;
+use crate::application::query::{run, top_priority};
+use crate::application::tasks_stat::count_tasks_stat;
+use crate::domain::jobs::{Job, WorkerId};
+use crate::domain::query::TaskQuery;
+use crate::infrastructure::csv_parser::parse_tasks;
+use crate::infrastructure::task_stat_renderer::render_tasks_stat;
 use std::fs;
 
 fn main() {

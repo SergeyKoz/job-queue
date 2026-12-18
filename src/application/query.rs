@@ -1,11 +1,5 @@
-use crate::csv_task_analyzer::models::TaskRow;
-use std::ops::RangeInclusive;
-
-pub struct TaskQuery<'a> {
-    pub kind: Option<&'a str>,
-    pub priority: Option<RangeInclusive<u8>>,
-    pub max_attempts: Option<RangeInclusive<u8>>,
-}
+use crate::domain::query::TaskQuery;
+use crate::domain::TaskRow;
 
 pub fn run<'a>(query: &TaskQuery, tasks: &'a [TaskRow]) -> Vec<&'a TaskRow<'a>> {
     tasks
@@ -43,8 +37,7 @@ pub fn top_priority<'a>(tasks: &[&'a TaskRow]) -> Option<&'a TaskRow<'a>> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::job::NewJob;
-    use crate::job::Priority;
+    use crate::domain::import::{NewJob, Priority};
 
     #[test]
     fn filter_test() {
