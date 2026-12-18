@@ -1,5 +1,5 @@
-use super::ImportStats;
-use super::RowError;
+use crate::domain::import::ImportStats;
+use crate::domain::RowError;
 
 pub fn render_tasks_stat(
     ImportStats {
@@ -45,6 +45,7 @@ pub fn render_tasks_stat(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::domain::import::ImportStats;
     use std::collections::HashMap;
 
     #[test]
