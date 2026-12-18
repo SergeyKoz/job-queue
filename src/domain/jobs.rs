@@ -168,6 +168,7 @@ impl Job<'_> {
     }
 }
 
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::domain::import::Priority;

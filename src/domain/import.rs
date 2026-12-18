@@ -64,6 +64,7 @@ pub struct ImportStats<'a> {
     pub max_max_attempts: u8,
 }
 
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::domain::errors::ValidationError;

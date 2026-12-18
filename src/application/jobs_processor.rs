@@ -38,6 +38,7 @@ impl JobProcessor {
     }
 }
 
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::domain::import::{NewJob, Priority};
