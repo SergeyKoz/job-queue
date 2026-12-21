@@ -62,6 +62,7 @@ pub enum JobEvent {
 }
 
 pub struct Job<'a> {
+    #[allow(dead_code)]
     id: JobId,
     task: NewJob<'a>,
     attempts: u8,
@@ -80,6 +81,7 @@ impl Job<'_> {
         }
     }
 
+    #[allow(dead_code)]
     pub fn id(&self) -> &JobId {
         &self.id
     }
@@ -96,6 +98,7 @@ impl Job<'_> {
         &self.status
     }
 
+    #[allow(dead_code)]
     pub fn history(&self) -> &[JobEvent] {
         &self.history
     }
