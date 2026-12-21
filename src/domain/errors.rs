@@ -1,27 +1,17 @@
-use std::fmt;
+use thiserror::Error;
 
-#[derive(PartialEq, Debug)]
+#[derive(PartialEq, Debug, Error)]
 pub enum ValidationError {
+    #[error("kind must not be empty")]
     EmptyKind,
+    #[error("priority {0} is out of range 0..=10")]
     PriorityOutOfRange(u8),
+    #[error("max_attempts {0} is out of range 1..=255")]
     AttemptsOutOfRange(u8),
 }
 
-impl fmt::Display for ValidationError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            ValidationError::EmptyKind => write!(f, "kind must not be empty"),
-            ValidationError::PriorityOutOfRange(value) => {
-                write!(f, "priority {value} is out of range 0..=10")
-            }
-            ValidationError::AttemptsOutOfRange(value) => {
-                write!(f, "max_attempts {value} is out of range 1..=255")
-            }
-        }
-    }
-}
-
-#[derive(PartialEq, Debug)]
+#[derive(PartialEq, Debug, Error)]
+#[error("cannot {action} from {from}")]
 pub struct TransitionError {
     pub action: &'static str,
     pub from: &'static str,

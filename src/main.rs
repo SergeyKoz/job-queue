@@ -3,6 +3,8 @@ mod domain;
 mod infrastructure;
 
 use crate::infrastructure::Command;
+use std::error::Error;
+use std::process::ExitCode;
 
 use crate::application::jobs_processor::{Handler, JobProcessor};
 use crate::application::jobs_stat::calc_jobs_stat;
@@ -10,20 +12,34 @@ use crate::application::query::{run, top_priority};
 use crate::application::tasks_stat::count_tasks_stat;
 use crate::domain::jobs::{Job, WorkerId};
 use crate::domain::query::TaskQuery;
+use crate::infrastructure::cli::define_param;
 use crate::infrastructure::csv_parser::parse_tasks;
+use crate::infrastructure::errors::RunError;
+use crate::infrastructure::file_reader::load_content;
 use crate::infrastructure::task_stat_renderer::render_tasks_stat;
-use std::fs;
 
-fn main() {
-    let command = std::env::args().nth(1).expect("No command were provided");
-    let command = command.parse::<Command>().unwrap();
+fn main() -> ExitCode {
+    match run_command() {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            eprintln!("error: {error}");
+            if let Some(source) = error.source() {
+                eprintln!("  caused by: {source}");
+            }
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn run_command() -> Result<(), RunError> {
+    let command = define_param(1)?.parse::<Command>()?;
 
     if command == Command::Preview {
-        let path = std::env::args().nth(2).expect("No file were provided");
+        let path = define_param(2)?; //.expect("No file were provided");
         println!("Reading file: {}", path);
         println!();
 
-        let content = fs::read_to_string(path).expect("Failed to read file");
+        let content = load_content(&path)?;
         let (tasks, errors) = parse_tasks(&content);
         let stat = count_tasks_stat(&tasks);
 
@@ -31,13 +47,13 @@ fn main() {
     }
 
     if command == Command::Find {
-        let path = std::env::args().nth(2).expect("No file were provided");
+        let path = define_param(2)?; //.expect("No file were provided");
         println!("Reading file: {}", path);
 
-        let kind = std::env::args().nth(3).expect("No kind were provided");
+        let kind = define_param(3)?; //.expect("No kind were provided");
         println!("Find kind: {}", kind);
 
-        let content = fs::read_to_string(path).expect("Failed to read file");
+        let content = load_content(&path)?;
         let (tasks, _) = parse_tasks(&content);
 
         let query = TaskQuery {
@@ -53,10 +69,10 @@ fn main() {
     }
 
     if command == Command::Run {
-        let path = std::env::args().nth(2).expect("No file were provided");
+        let path = define_param(2)?; //.expect("No file were provided");
         println!("Reading file: {}", path);
 
-        let content = fs::read_to_string(path).expect("Failed to read file");
+        let content = load_content(&path)?;
         let (tasks, _) = parse_tasks(&content);
         let jobs = tasks.into_iter().map(|row| Job::new(row.job)).collect();
 
@@ -72,7 +88,7 @@ fn main() {
         let processor = JobProcessor::new(handler, WorkerId::generate());
         let done = processor.run_all(jobs);
 
-        let first = done.first().expect("No task");
+        let first = done.first().ok_or(RunError::NoJobs)?;
         println!("{:?}", first.id());
         println!("{:?}", first.history());
 
@@ -83,4 +99,6 @@ fn main() {
             succeeded, dead_lettered, attempts
         );
     }
+
+    Ok(())
 }
