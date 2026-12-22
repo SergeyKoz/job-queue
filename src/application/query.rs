@@ -5,17 +5,17 @@ pub fn run<'a>(query: &TaskQuery, tasks: &'a [TaskRow]) -> Vec<&'a TaskRow<'a>> 
     tasks
         .iter()
         .filter(|TaskRow { job }| {
-            let is_kind = query.kind.is_none_or(|expected| job.kind == expected);
+            let is_kind = query.kind.is_none_or(|expected| job.kind() == expected);
 
             let is_priority = query
                 .priority
                 .as_ref()
-                .is_none_or(|range| range.contains(&job.priority.get()));
+                .is_none_or(|range| range.contains(&job.priority().get()));
 
             let is_max_attempts = query
                 .max_attempts
                 .as_ref()
-                .is_none_or(|range| range.contains(&job.max_attempts));
+                .is_none_or(|range| range.contains(&job.max_attempts()));
 
             is_kind && is_priority && is_max_attempts
         })
@@ -26,7 +26,7 @@ pub fn top_priority<'a>(tasks: &[&'a TaskRow]) -> Option<&'a TaskRow<'a>> {
     let mut best = tasks.first()?;
 
     for task in tasks {
-        if task.job.priority.get() > best.job.priority.get() {
+        if task.job.priority().get() > best.job.priority().get() {
             best = task;
         }
     }
@@ -37,7 +37,7 @@ pub fn top_priority<'a>(tasks: &[&'a TaskRow]) -> Option<&'a TaskRow<'a>> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::import::{NewJob, Priority};
+    use crate::domain::import::NewJob;
 
     #[test]
     fn filter_test() {
@@ -63,6 +63,12 @@ mod tests {
         }
     }
 
+    fn task(kind: &str, priority: u8, max_attempts: u8) -> TaskRow<'_> {
+        TaskRow {
+            job: NewJob::new(kind, priority, max_attempts).unwrap(),
+        }
+    }
+
     fn queries() -> Vec<(
         &'static str,
         TaskQuery<'static>,
@@ -78,13 +84,7 @@ mod tests {
                     max_attempts: None,
                 },
                 7,
-                Some(TaskRow {
-                    job: NewJob {
-                        kind: "report",
-                        priority: Priority::new(10).expect("Test err"),
-                        max_attempts: 2,
-                    },
-                }),
+                Some(task("report", 10, 2)),
             ),
             (
                 "лише за kind (чутливий до регістру: 'email', але не 'Email')",
@@ -94,13 +94,7 @@ mod tests {
                     max_attempts: None,
                 },
                 2,
-                Some(TaskRow {
-                    job: NewJob {
-                        kind: "email",
-                        priority: Priority::new(5).expect("Test err"),
-                        max_attempts: 1,
-                    },
-                }),
+                Some(task("email", 5, 1)),
             ),
             (
                 "діапазон пріоритету включно з межами (1..=5)",
@@ -110,13 +104,7 @@ mod tests {
                     max_attempts: None,
                 },
                 4, // priority: 1, 5, 3, 4
-                Some(TaskRow {
-                    job: NewJob {
-                        kind: "email",
-                        priority: Priority::new(5).expect("Test err"),
-                        max_attempts: 1,
-                    },
-                }),
+                Some(task("email", 5, 1)),
             ),
             (
                 "комбінований фільтр по всіх трьох полях",
@@ -126,29 +114,17 @@ mod tests {
                     max_attempts: Some(2..=5),
                 },
                 1, // лише email з priority: 1, max_attempts: 3
-                Some(TaskRow {
-                    job: NewJob {
-                        kind: "email",
-                        priority: Priority::new(1).expect("Test err"),
-                        max_attempts: 3,
-                    },
-                }),
+                Some(task("email", 1, 3)),
             ),
             (
-                "нижня межа u32 (нульові значення)",
+                "нижні межі (priority 0, max_attempts 1)",
                 TaskQuery {
                     kind: Some("webhook"),
                     priority: Some(0..=0),
-                    max_attempts: Some(0..=0),
+                    max_attempts: Some(1..=1),
                 },
                 1,
-                Some(TaskRow {
-                    job: NewJob {
-                        kind: "webhook",
-                        priority: Priority::new(0).expect("Test err"),
-                        max_attempts: 0,
-                    },
-                }),
+                Some(task("webhook", 0, 1)),
             ),
             (
                 "відсутність збігів (неіснуючий kind)",
@@ -175,55 +151,13 @@ mod tests {
 
     fn tasks() -> Vec<TaskRow<'static>> {
         vec![
-            TaskRow {
-                job: NewJob {
-                    kind: "email",
-                    priority: Priority::new(1).expect("Test err"),
-                    max_attempts: 3,
-                },
-            },
-            TaskRow {
-                job: NewJob {
-                    kind: "email",
-                    priority: Priority::new(5).expect("Test err"),
-                    max_attempts: 1,
-                },
-            },
-            TaskRow {
-                job: NewJob {
-                    kind: "sms",
-                    priority: Priority::new(9).expect("Test err"),
-                    max_attempts: 5,
-                },
-            },
-            TaskRow {
-                job: NewJob {
-                    kind: "push",
-                    priority: Priority::new(3).expect("Test err"),
-                    max_attempts: 10,
-                },
-            },
-            TaskRow {
-                job: NewJob {
-                    kind: "webhook",
-                    priority: Priority::new(0).expect("Test err"), // нижня межа u32
-                    max_attempts: 0,
-                },
-            },
-            TaskRow {
-                job: NewJob {
-                    kind: "report",
-                    priority: Priority::new(10).expect("Test err"),
-                    max_attempts: 2,
-                },
-            },
-            TaskRow {
-                job: NewJob {
-                    kind: "Email", // для перевірки чутливості до регістру
-                    priority: Priority::new(4).expect("Test err"),
-                    max_attempts: 3,
-                },
-            },
+            task("email", 1, 3),
+            task("email", 5, 1),
+            task("sms", 9, 5),
+            task("push", 3, 10),
+            task("webhook", 0, 1),
+            task("report", 10, 2),
+            task("Email", 4, 3), // для перевірки чутливості до регістру
         ]
     }
 }

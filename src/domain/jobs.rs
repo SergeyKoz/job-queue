@@ -87,7 +87,7 @@ impl Job<'_> {
     }
 
     pub fn kind(&self) -> &str {
-        self.task.kind
+        self.task.kind()
     }
 
     pub fn attempts(&self) -> u8 {
@@ -136,7 +136,7 @@ impl Job<'_> {
 
         let error = error.to_string();
 
-        if self.attempts < self.task.max_attempts {
+        if self.attempts < self.task.max_attempts() {
             self.history.push(JobEvent::Failed {
                 attempt: self.attempts,
                 error: error.clone(),
@@ -174,14 +174,9 @@ impl Job<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::import::Priority;
 
     fn create_job(kind: &str, max_attempts: u8) -> Job<'_> {
-        Job::new(NewJob {
-            kind,
-            priority: Priority(1),
-            max_attempts,
-        })
+        Job::new(NewJob::new(kind, 1, max_attempts).unwrap())
     }
 
     fn make_action(job: &mut Job, action: &str) -> Result<(), TransitionError> {

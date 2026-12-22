@@ -75,7 +75,12 @@ pub fn parse_tasks(content: &str) -> (Vec<TaskRow<'_>>, Vec<RowError>) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::import::Priority;
+
+    fn task(kind: &str, priority: u8, max_attempts: u8) -> TaskRow<'_> {
+        TaskRow {
+            job: NewJob::new(kind, priority, max_attempts).unwrap(),
+        }
+    }
 
     #[test]
     fn parse_valid_tasks() {
@@ -86,34 +91,10 @@ mod tests {
         assert_eq!(
             parsed,
             [
-                TaskRow {
-                    job: NewJob {
-                        kind: "kind1",
-                        priority: Priority::new(1).expect("Test err"),
-                        max_attempts: 2,
-                    }
-                },
-                TaskRow {
-                    job: NewJob {
-                        kind: "kind1",
-                        priority: Priority::new(1).expect("Test err"),
-                        max_attempts: 1,
-                    }
-                },
-                TaskRow {
-                    job: NewJob {
-                        kind: "kind2",
-                        priority: Priority::new(1).expect("Test err"),
-                        max_attempts: 1,
-                    }
-                },
-                TaskRow {
-                    job: NewJob {
-                        kind: "kind3",
-                        priority: Priority::new(1).expect("Test err"),
-                        max_attempts: 1,
-                    }
-                }
+                task("kind1", 1, 2),
+                task("kind1", 1, 1),
+                task("kind2", 1, 1),
+                task("kind3", 1, 1)
             ]
         );
     }
@@ -124,16 +105,7 @@ mod tests {
             "kind1,1,1\n\nkind1\nkind1,1\n,1,1\nkind1,_,1\nkind1,1,_\nkind1,-1,1\nkind1,1,-1",
         );
 
-        assert_eq!(
-            parsed,
-            [TaskRow {
-                job: NewJob {
-                    kind: "kind1",
-                    priority: Priority::new(1).expect("Test err"),
-                    max_attempts: 1,
-                }
-            }]
-        );
+        assert_eq!(parsed, [task("kind1", 1, 1)]);
 
         assert_eq!(
             errors,
@@ -178,16 +150,7 @@ mod tests {
     fn filter_doubles() {
         let (parsed, errors) = parse_tasks("kind1,1,1\nkind1,1,1");
 
-        assert_eq!(
-            parsed,
-            [TaskRow {
-                job: NewJob {
-                    kind: "kind1",
-                    priority: Priority::new(1).expect("Test err"),
-                    max_attempts: 1,
-                }
-            }]
-        );
+        assert_eq!(parsed, [task("kind1", 1, 1)]);
 
         assert_eq!(
             errors,

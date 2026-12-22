@@ -7,7 +7,7 @@ pub struct TaskRow<'a> {
 }
 
 #[derive(PartialEq, Debug, Copy, Clone)]
-pub struct Priority(pub u8);
+pub struct Priority(u8);
 
 impl Priority {
     pub fn new(value: u8) -> Result<Priority, ValidationError> {
@@ -25,12 +25,24 @@ impl Priority {
 
 #[derive(PartialEq, Debug)]
 pub struct NewJob<'a> {
-    pub kind: &'a str,
-    pub priority: Priority,
-    pub max_attempts: u8,
+    kind: &'a str,
+    priority: Priority,
+    max_attempts: u8,
 }
 
 impl<'a> NewJob<'a> {
+    pub fn kind(&self) -> &'a str {
+        self.kind
+    }
+
+    pub fn max_attempts(&self) -> u8 {
+        self.max_attempts
+    }
+
+    pub fn priority(&self) -> Priority {
+        self.priority
+    }
+
     pub fn new(
         kind: &'a str,
         priority: u8,

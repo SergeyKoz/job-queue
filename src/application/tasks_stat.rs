@@ -8,13 +8,13 @@ pub fn count_tasks_stat<'a>(tasks: &[TaskRow<'a>]) -> ImportStats<'a> {
     let mut priority_sum: u32 = 0;
 
     for TaskRow { job } in tasks {
-        *stat.entry(job.kind).or_insert(0) += 1;
+        *stat.entry(job.kind()).or_insert(0) += 1;
 
-        if job.max_attempts > max_max_attempts {
-            max_max_attempts = job.max_attempts
+        if job.max_attempts() > max_max_attempts {
+            max_max_attempts = job.max_attempts()
         }
 
-        priority_sum += job.priority.get() as u32;
+        priority_sum += job.priority().get() as u32;
     }
 
     let average_priority: f32 = if !stat.is_empty() {
@@ -32,39 +32,21 @@ pub fn count_tasks_stat<'a>(tasks: &[TaskRow<'a>]) -> ImportStats<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::import::{NewJob, Priority};
+    use crate::domain::import::NewJob;
+
+    fn task(kind: &str, priority: u8, max_attempts: u8) -> TaskRow<'_> {
+        TaskRow {
+            job: NewJob::new(kind, priority, max_attempts).unwrap(),
+        }
+    }
 
     #[test]
     fn count_tasks_stat_test() {
         let tasks = [
-            TaskRow {
-                job: NewJob {
-                    kind: "kind1",
-                    priority: Priority::new(1).expect("Test err"),
-                    max_attempts: 2,
-                },
-            },
-            TaskRow {
-                job: NewJob {
-                    kind: "kind1",
-                    priority: Priority::new(1).expect("Test err"),
-                    max_attempts: 1,
-                },
-            },
-            TaskRow {
-                job: NewJob {
-                    kind: "kind2",
-                    priority: Priority::new(1).expect("Test err"),
-                    max_attempts: 1,
-                },
-            },
-            TaskRow {
-                job: NewJob {
-                    kind: "kind3",
-                    priority: Priority::new(1).expect("Test err"),
-                    max_attempts: 1,
-                },
-            },
+            task("kind1", 1, 2),
+            task("kind1", 1, 1),
+            task("kind2", 1, 1),
+            task("kind3", 1, 1),
         ];
 
         let stat = count_tasks_stat(&tasks);

@@ -49,15 +49,11 @@ impl JobProcessor {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::import::{NewJob, Priority};
+    use crate::domain::import::NewJob;
     use crate::domain::jobs::{Job, JobEvent, JobStatus};
 
     fn create_job(kind: &str, max_attempts: u8) -> Job<'_> {
-        Job::new(NewJob {
-            kind,
-            priority: Priority(1),
-            max_attempts,
-        })
+        Job::new(NewJob::new(kind, 1, max_attempts).unwrap())
     }
 
     fn create_processor<'a>(
