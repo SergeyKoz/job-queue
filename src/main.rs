@@ -86,7 +86,7 @@ fn run_command() -> Result<(), RunError> {
         });
 
         let processor = JobProcessor::new(handler, WorkerId::generate());
-        let done = processor.run_all(jobs);
+        let done = processor.run_all(jobs)?;
 
         let first = done.first().ok_or(RunError::NoJobs)?;
         println!("{:?}", first.id());

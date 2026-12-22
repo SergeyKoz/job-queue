@@ -1,3 +1,4 @@
+use crate::domain::errors::TransitionError;
 use crate::domain::jobs::{Job, WorkerId};
 use std::collections::VecDeque;
 
@@ -19,22 +20,29 @@ impl JobProcessor {
         JobProcessor { handler, worker }
     }
 
-    pub fn run_all<'a>(&self, mut queue: VecDeque<Job<'a>>) -> Vec<Job<'a>> {
+    pub fn run_all<'a>(
+        &self,
+        mut queue: VecDeque<Job<'a>>,
+    ) -> Result<Vec<Job<'a>>, TransitionError> {
         let mut done = Vec::new();
         while let Some(mut job) = queue.pop_front() {
-            job.start(self.worker).expect("job from queue can start");
-            match self.handler.call(job.kind(), job.attempts()) {
-                Ok(true) => job.succeed().expect("running job can succeed"),
-                Ok(false) => job.cancel().expect("running job can canceled"),
-                Err(error) => job.fail(&error).expect("running job can fail"),
-            }
+            self.run_once(&mut job)?;
             if job.status().is_finished() {
-                done.push(job)
+                done.push(job);
             } else {
-                queue.push_back(job)
+                queue.push_back(job);
             }
         }
-        done
+        Ok(done)
+    }
+
+    fn run_once(&self, job: &mut Job) -> Result<(), TransitionError> {
+        job.start(self.worker)?;
+        match self.handler.call(job.kind(), job.attempts()) {
+            Ok(true) => job.succeed(),
+            Ok(false) => job.cancel(),
+            Err(error) => job.fail(&error),
+        }
     }
 }
 
@@ -72,7 +80,7 @@ mod tests {
             Handler(|_: &str, _: u8| -> Result<bool, String> { Ok(true) }),
         );
 
-        let done = processor.run_all(queue);
+        let done = processor.run_all(queue).unwrap();
 
         assert!(!done.is_empty());
 
@@ -103,7 +111,7 @@ mod tests {
             }),
         );
 
-        let done = processor.run_all(queue);
+        let done = processor.run_all(queue).unwrap();
 
         assert!(!done.is_empty());
 
@@ -145,7 +153,7 @@ mod tests {
             }),
         );
 
-        let done = processor.run_all(queue);
+        let done = processor.run_all(queue).unwrap();
 
         assert!(!done.is_empty());
 
@@ -182,7 +190,7 @@ mod tests {
             }),
         );
 
-        let done = processor.run_all(queue);
+        let done = processor.run_all(queue).unwrap();
 
         assert!(!done.is_empty());
 

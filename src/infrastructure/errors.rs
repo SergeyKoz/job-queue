@@ -1,3 +1,4 @@
+use crate::domain::errors::TransitionError;
 use thiserror::Error;
 
 #[derive(Debug, Error)]
@@ -6,6 +7,8 @@ pub enum RunError {
     Cli(#[from] CliError),
     #[error(transparent)]
     FileRead(#[from] FileReadError),
+    #[error(transparent)]
+    Transition(#[from] TransitionError),
     #[error("No jobs")]
     NoJobs,
 }
