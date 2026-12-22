@@ -8,7 +8,8 @@ RUN apt update && \
   locale-gen
 
 USER vscode
-  RUN curl -fsSL https://claude.ai/install.sh | bash
-  ENV PATH="/home/vscode/.local/bin:${PATH}" \
-      CLAUDE_CONFIG_DIR="/home/vscode/.claude"
+RUN mkdir -p /home/vscode/.claude && \
+  curl -fsSL https://claude.ai/install.sh | bash
+ENV PATH="/home/vscode/.local/bin:${PATH}" \
+    CLAUDE_CONFIG_DIR="/home/vscode/.claude"
 USER root

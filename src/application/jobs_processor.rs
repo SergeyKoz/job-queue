@@ -1,0 +1,233 @@
+use crate::domain::errors::TransitionError;
+use crate::domain::jobs::{Job, WorkerId};
+use std::collections::VecDeque;
+
+pub struct Handler(pub fn(kind: &str, attempt: u8) -> Result<bool, String>);
+
+impl Handler {
+    pub fn call(&self, kind: &str, attempt: u8) -> Result<bool, String> {
+        (self.0)(kind, attempt)
+    }
+}
+
+pub struct JobProcessor {
+    handler: Handler,
+    worker: WorkerId,
+}
+
+impl JobProcessor {
+    pub fn new(handler: Handler, worker: WorkerId) -> JobProcessor {
+        JobProcessor { handler, worker }
+    }
+
+    pub fn run_all<'a>(
+        &self,
+        mut queue: VecDeque<Job<'a>>,
+    ) -> Result<Vec<Job<'a>>, TransitionError> {
+        let mut done = Vec::new();
+        while let Some(mut job) = queue.pop_front() {
+            self.run_once(&mut job)?;
+            if job.status().is_finished() {
+                done.push(job);
+            } else {
+                queue.push_back(job);
+            }
+        }
+        Ok(done)
+    }
+
+    fn run_once(&self, job: &mut Job) -> Result<(), TransitionError> {
+        job.start(self.worker)?;
+        match self.handler.call(job.kind(), job.attempts()) {
+            Ok(true) => job.succeed(),
+            Ok(false) => job.cancel(),
+            Err(error) => job.fail(&error),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::domain::import::NewJob;
+    use crate::domain::jobs::{Job, JobEvent, JobStatus};
+
+    fn create_job(kind: &str, max_attempts: u8) -> Job<'_> {
+        Job::new(NewJob::new(kind, 1, max_attempts).unwrap())
+    }
+
+    fn create_processor<'a>(
+        kind: &'a str,
+        max_attempts: u8,
+        handler: Handler,
+    ) -> (JobProcessor, WorkerId, VecDeque<Job<'a>>) {
+        let job = create_job(kind, max_attempts);
+        let queue = VecDeque::from(vec![job]);
+        let worker = WorkerId::generate();
+
+        (JobProcessor::new(handler, worker), worker, queue)
+    }
+
+    #[test]
+    fn run_job_succeeded() {
+        let (processor, worker, queue) = create_processor(
+            "image_resize",
+            2,
+            Handler(|_: &str, _: u8| -> Result<bool, String> { Ok(true) }),
+        );
+
+        let done = processor.run_all(queue).unwrap();
+
+        assert!(!done.is_empty());
+
+        let job = done.first().unwrap();
+
+        assert_eq!(job.status(), &JobStatus::Succeeded);
+        assert_eq!(
+            job.history(),
+            [
+                JobEvent::Created,
+                JobEvent::Started { worker, attempt: 1 },
+                JobEvent::Succeeded
+            ]
+        );
+    }
+
+    #[test]
+    fn run_jobs_dead_lettered() {
+        let (processor, worker, queue) = create_processor(
+            "image_resize",
+            2,
+            Handler(|kind: &str, attempt: u8| -> Result<bool, String> {
+                match (kind, attempt) {
+                    ("image_resize", 1) => Err("timeout".to_string()),
+                    ("image_resize", 2) => Err("timeout".to_string()),
+                    _ => Ok(true),
+                }
+            }),
+        );
+
+        let done = processor.run_all(queue).unwrap();
+
+        assert!(!done.is_empty());
+
+        let job = done.first().unwrap();
+
+        assert_eq!(
+            job.status(),
+            &JobStatus::DeadLettered {
+                error: "timeout".to_string()
+            }
+        );
+        assert_eq!(
+            job.history(),
+            [
+                JobEvent::Created,
+                JobEvent::Started { worker, attempt: 1 },
+                JobEvent::Failed {
+                    attempt: 1,
+                    error: "timeout".to_string()
+                },
+                JobEvent::Started { worker, attempt: 2 },
+                JobEvent::DeadLettered {
+                    error: "timeout".to_string()
+                }
+            ]
+        );
+    }
+
+    #[test]
+    fn run_jobs_succeeded_after_fail() {
+        let (processor, worker, queue) = create_processor(
+            "image_resize",
+            2,
+            Handler(|kind: &str, attempt: u8| -> Result<bool, String> {
+                match (kind, attempt) {
+                    ("image_resize", 1) => Err("timeout".to_string()),
+                    _ => Ok(true),
+                }
+            }),
+        );
+
+        let done = processor.run_all(queue).unwrap();
+
+        assert!(!done.is_empty());
+
+        let job = done.first().unwrap();
+
+        assert_eq!(job.status(), &JobStatus::Succeeded);
+
+        assert_eq!(
+            job.history(),
+            [
+                JobEvent::Created,
+                JobEvent::Started { worker, attempt: 1 },
+                JobEvent::Failed {
+                    attempt: 1,
+                    error: "timeout".to_string()
+                },
+                JobEvent::Started { worker, attempt: 2 },
+                JobEvent::Succeeded
+            ]
+        );
+    }
+
+    #[test]
+    fn run_jobs_cancelled() {
+        let (processor, worker, queue) = create_processor(
+            "image_resize",
+            2,
+            Handler(|kind: &str, attempt: u8| -> Result<bool, String> {
+                match (kind, attempt) {
+                    ("image_resize", 1) => Err("timeout".to_string()),
+                    ("image_resize", 2) => Ok(false),
+                    _ => Ok(true),
+                }
+            }),
+        );
+
+        let done = processor.run_all(queue).unwrap();
+
+        assert!(!done.is_empty());
+
+        let job = done.first().unwrap();
+
+        assert_eq!(job.status(), &JobStatus::Canceled);
+
+        assert_eq!(
+            job.history(),
+            [
+                JobEvent::Created,
+                JobEvent::Started { worker, attempt: 1 },
+                JobEvent::Failed {
+                    attempt: 1,
+                    error: "timeout".to_string()
+                },
+                JobEvent::Started { worker, attempt: 2 },
+                JobEvent::Cancelled
+            ]
+        );
+    }
+
+    #[test]
+    fn run_all_propagates_transition_error() {
+        let (processor, worker, mut queue) = create_processor(
+            "image_resize",
+            2,
+            Handler(|_: &str, _: u8| -> Result<bool, String> { Ok(true) }),
+        );
+
+        let mut finished = create_job("email_send", 1);
+        finished.start(worker).unwrap();
+        finished.succeed().unwrap();
+        queue.push_back(finished);
+
+        assert!(matches!(
+            processor.run_all(queue),
+            Err(TransitionError {
+                action: "start",
+                from: "succeeded"
+            })
+        ));
+    }
+}

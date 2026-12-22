@@ -1,5 +1,5 @@
-use super::ImportStats;
-use super::RowError;
+use crate::domain::errors::RowError;
+use crate::domain::import::ImportStats;
 
 pub fn render_tasks_stat(
     ImportStats {
@@ -45,6 +45,8 @@ pub fn render_tasks_stat(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::domain::errors::RowErrorMessage;
+    use crate::domain::import::ImportStats;
     use std::collections::HashMap;
 
     #[test]
@@ -58,19 +60,19 @@ mod tests {
         let parse_errors = vec![
             RowError {
                 row: 2,
-                message: "Empty row".to_string(),
+                message: RowErrorMessage::EmptyRow,
             },
             RowError {
                 row: 3,
-                message: "Max_attempts 'many' is not a number".to_string(),
+                message: RowErrorMessage::MaxAttemptsNotNumber("many".to_string()),
             },
         ];
 
         let output = render_tasks_stat(&task_stat, &parse_errors);
 
         let expected = concat!(
-            "line 2: Empty row\n",
-            "line 3: Max_attempts 'many' is not a number\n",
+            "line 2: Row is empty\n",
+            "line 3: Max Attempts 'many' is not a number\n",
             "\n",
             "total: 6, valid: 4, invalid: 2, average_priority: 1.1, max_max_attempts 2\n",
             "by kind:\n",
