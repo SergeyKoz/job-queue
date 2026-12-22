@@ -68,7 +68,10 @@ mod tests {
     fn row_error_message_messages() {
         let cases = [
             (RowErrorMessage::EmptyRow, "Row is empty"),
-            (RowErrorMessage::TooFewFields(2), "Expected 3 fields, found 2"),
+            (
+                RowErrorMessage::TooFewFields(2),
+                "Expected 3 fields, found 2",
+            ),
             (RowErrorMessage::EmptyKind, "Kind cannot be empty"),
             (
                 RowErrorMessage::PriorityNotNumber("x".to_string()),
