@@ -208,4 +208,26 @@ mod tests {
             ]
         );
     }
+
+    #[test]
+    fn run_all_propagates_transition_error() {
+        let (processor, worker, mut queue) = create_processor(
+            "image_resize",
+            2,
+            Handler(|_: &str, _: u8| -> Result<bool, String> { Ok(true) }),
+        );
+
+        let mut finished = create_job("email_send", 1);
+        finished.start(worker).unwrap();
+        finished.succeed().unwrap();
+        queue.push_back(finished);
+
+        assert!(matches!(
+            processor.run_all(queue),
+            Err(TransitionError {
+                action: "start",
+                from: "succeeded"
+            })
+        ));
+    }
 }

@@ -75,6 +75,7 @@ pub fn parse_tasks(content: &str) -> (Vec<TaskRow<'_>>, Vec<RowError>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::domain::errors::ValidationError;
 
     fn task(kind: &str, priority: u8, max_attempts: u8) -> TaskRow<'_> {
         TaskRow {
@@ -143,6 +144,48 @@ mod tests {
                     message: RowErrorMessage::MaxAttemptsNotNumber("-1".to_string())
                 },
             ]
+        );
+    }
+
+    #[test]
+    fn parse_rows_failing_validation() {
+        let (parsed, errors) = parse_tasks("kind1,11,1\nkind1,1,0\nkind1,256,1\nkind1,1,256");
+
+        assert!(parsed.is_empty());
+
+        assert_eq!(
+            errors,
+            [
+                RowError {
+                    row: 1,
+                    message: RowErrorMessage::Invalid(ValidationError::PriorityOutOfRange(11))
+                },
+                RowError {
+                    row: 2,
+                    message: RowErrorMessage::Invalid(ValidationError::AttemptsOutOfRange(0))
+                },
+                RowError {
+                    row: 3,
+                    message: RowErrorMessage::PriorityNotNumber("256".to_string())
+                },
+                RowError {
+                    row: 4,
+                    message: RowErrorMessage::MaxAttemptsNotNumber("256".to_string())
+                },
+            ]
+        );
+    }
+
+    #[test]
+    fn whitespace_only_row_is_empty() {
+        let (_, errors) = parse_tasks("   ");
+
+        assert_eq!(
+            errors,
+            [RowError {
+                row: 1,
+                message: RowErrorMessage::EmptyRow
+            }]
         );
     }
 
