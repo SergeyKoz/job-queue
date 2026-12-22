@@ -1,5 +1,5 @@
+use crate::domain::errors::{RowError, RowErrorMessage};
 use crate::domain::import::NewJob;
-use crate::domain::import::RowError;
 use crate::domain::import::TaskRow;
 use std::collections::HashSet;
 
@@ -9,14 +9,14 @@ fn parse_row(index: usize, row: &str) -> Result<TaskRow<'_>, RowError> {
     if row.trim().is_empty() {
         return Err(RowError {
             row: index,
-            message: "Empty row".to_string(),
+            message: RowErrorMessage::EmptyRow,
         });
     }
 
     if fields.len() < 3 {
         return Err(RowError {
             row: index,
-            message: format!("Expected 3 fields, found {}", fields.len()),
+            message: RowErrorMessage::TooFewFields(fields.len()),
         });
     }
 
@@ -25,25 +25,25 @@ fn parse_row(index: usize, row: &str) -> Result<TaskRow<'_>, RowError> {
     if kind.is_empty() {
         return Err(RowError {
             row: index,
-            message: "Kind cannot be empty".to_string(),
+            message: RowErrorMessage::EmptyKind,
         });
     }
 
     let priority = fields[1].trim().parse().map_err(|_| RowError {
         row: index,
-        message: format!("Priority '{}' is not a number", fields[1]),
+        message: RowErrorMessage::PriorityNotNumber(fields[1].to_string()),
     })?;
 
     let max_attempts = fields[2].trim().parse().map_err(|_| RowError {
         row: index,
-        message: format!("Max_attempts '{}' is not a number", fields[2]),
+        message: RowErrorMessage::MaxAttemptsNotNumber(fields[2].to_string()),
     })?;
 
     match NewJob::new(kind, priority, max_attempts) {
         Ok(new_job) => Ok(TaskRow { job: new_job }),
         Err(err) => Err(RowError {
             row: index,
-            message: err.to_string(),
+            message: RowErrorMessage::Invalid(err),
         }),
     }
 }
@@ -57,7 +57,7 @@ pub fn parse_tasks(content: &str) -> (Vec<TaskRow<'_>>, Vec<RowError>) {
         if !exist_rows.insert(row) {
             parse_errors.push(RowError {
                 row: index + 1,
-                message: "Row already exists".to_string(),
+                message: RowErrorMessage::DuplicateRow,
             });
 
             continue;
@@ -140,35 +140,35 @@ mod tests {
             [
                 RowError {
                     row: 2,
-                    message: String::from("Empty row")
+                    message: RowErrorMessage::EmptyRow
                 },
                 RowError {
                     row: 3,
-                    message: String::from("Expected 3 fields, found 1")
+                    message: RowErrorMessage::TooFewFields(1)
                 },
                 RowError {
                     row: 4,
-                    message: String::from("Expected 3 fields, found 2")
+                    message: RowErrorMessage::TooFewFields(2)
                 },
                 RowError {
                     row: 5,
-                    message: String::from("Kind cannot be empty")
+                    message: RowErrorMessage::EmptyKind
                 },
                 RowError {
                     row: 6,
-                    message: String::from("Priority '_' is not a number")
+                    message: RowErrorMessage::PriorityNotNumber("_".to_string())
                 },
                 RowError {
                     row: 7,
-                    message: String::from("Max_attempts '_' is not a number")
+                    message: RowErrorMessage::MaxAttemptsNotNumber("_".to_string())
                 },
                 RowError {
                     row: 8,
-                    message: String::from("Priority '-1' is not a number")
+                    message: RowErrorMessage::PriorityNotNumber("-1".to_string())
                 },
                 RowError {
                     row: 9,
-                    message: String::from("Max_attempts '-1' is not a number")
+                    message: RowErrorMessage::MaxAttemptsNotNumber("-1".to_string())
                 },
             ]
         );
@@ -193,7 +193,7 @@ mod tests {
             errors,
             [RowError {
                 row: 2,
-                message: String::from("Row already exists")
+                message: RowErrorMessage::DuplicateRow
             }]
         );
     }

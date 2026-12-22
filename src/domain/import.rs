@@ -2,12 +2,6 @@ use crate::domain::errors::ValidationError;
 use std::collections::HashMap;
 
 #[derive(PartialEq, Debug)]
-pub struct RowError {
-    pub row: usize,
-    pub message: String,
-}
-
-#[derive(PartialEq, Debug)]
 pub struct TaskRow<'a> {
     pub job: NewJob<'a>,
 }
