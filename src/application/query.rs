@@ -1,5 +1,5 @@
+use crate::domain::import::TaskRow;
 use crate::domain::query::TaskQuery;
-use crate::domain::TaskRow;
 
 pub fn run<'a>(query: &TaskQuery, tasks: &'a [TaskRow]) -> Vec<&'a TaskRow<'a>> {
     tasks

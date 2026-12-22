@@ -1,5 +1,4 @@
-use crate::domain::import::ImportStats;
-use crate::domain::TaskRow;
+use crate::domain::import::{ImportStats, TaskRow};
 use std::collections::HashMap;
 
 pub fn count_tasks_stat<'a>(tasks: &[TaskRow<'a>]) -> ImportStats<'a> {

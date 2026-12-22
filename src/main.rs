@@ -2,7 +2,6 @@ mod application;
 mod domain;
 mod infrastructure;
 
-use crate::infrastructure::Command;
 use std::error::Error;
 use std::process::ExitCode;
 
@@ -12,7 +11,7 @@ use crate::application::query::{run, top_priority};
 use crate::application::tasks_stat::count_tasks_stat;
 use crate::domain::jobs::{Job, WorkerId};
 use crate::domain::query::TaskQuery;
-use crate::infrastructure::cli::define_param;
+use crate::infrastructure::cli::{define_param, Command};
 use crate::infrastructure::csv_parser::parse_tasks;
 use crate::infrastructure::errors::RunError;
 use crate::infrastructure::file_reader::load_content;
