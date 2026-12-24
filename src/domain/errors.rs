@@ -1,3 +1,4 @@
+use crate::domain::jobs::JobId;
 use thiserror::Error;
 
 #[derive(PartialEq, Debug, Error)]
@@ -41,6 +42,16 @@ pub enum ValidationError {
 pub struct TransitionError {
     pub action: &'static str,
     pub from: &'static str,
+}
+
+#[derive(Debug, PartialEq, Error)]
+pub enum RepoError {
+    #[error("job {0} not found")]
+    NotFound(JobId),
+    #[error("job {0} already exists")]
+    AlreadyExists(JobId),
+    #[error("repo {0} is  unavailable")]
+    Unavailable(String),
 }
 
 #[cfg(test)]

@@ -13,7 +13,7 @@ fn parse_row(index: usize, row: &str) -> Result<TaskRow<'_>, RowError> {
         });
     }
 
-    if fields.len() < 3 {
+    if fields.len() != 3 {
         return Err(RowError {
             row: index,
             message: RowErrorMessage::TooFewFields(fields.len()),

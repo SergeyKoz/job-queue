@@ -1,5 +1,7 @@
+use crate::application::errors::JobError;
 use crate::domain::errors::TransitionError;
-use crate::domain::jobs::{Job, WorkerId};
+use crate::domain::jobs::{Job, JobRepository, JobStatus, WorkerId};
+use std::cmp::Reverse;
 use std::collections::VecDeque;
 
 pub struct Handler(pub fn(kind: &str, attempt: u8) -> Result<bool, String>);
@@ -33,6 +35,36 @@ impl JobProcessor {
                 queue.push_back(job);
             }
         }
+        Ok(done)
+    }
+
+    pub fn run_pending<'a, R: JobRepository<'a>>(
+        &self,
+        repo: &mut R,
+    ) -> Result<Vec<Job<'a>>, JobError> {
+        // cloned() відпускає позику repo, тож нижче можна викликати update
+        let mut pending: Vec<Job<'a>> = repo
+            .list()
+            .into_iter()
+            .filter(|job| matches!(job.status(), JobStatus::Pending))
+            .cloned()
+            .collect();
+        pending.sort_by_key(|job| Reverse(job.priority().get()));
+
+        let mut queue = VecDeque::from(pending);
+        let mut done = Vec::with_capacity(queue.len());
+
+        while let Some(mut job) = queue.pop_front() {
+            self.run_once(&mut job)?; // TransitionError -> JobError
+            repo.update(job.clone())?; // RepoError -> JobError
+
+            if job.status().is_finished() {
+                done.push(job);
+            } else {
+                queue.push_back(job); // Failed: повтор у кінці черги
+            }
+        }
+
         Ok(done)
     }
 

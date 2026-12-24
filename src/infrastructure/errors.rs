@@ -1,3 +1,5 @@
+use crate::application::errors::JobError;
+use crate::application::jobs_stat;
 use crate::domain::errors::TransitionError;
 use thiserror::Error;
 
@@ -11,6 +13,8 @@ pub enum RunError {
     Transition(#[from] TransitionError),
     #[error("No jobs")]
     NoJobs,
+    #[error(transparent)]
+    JobProcessing(#[from] JobError),
 }
 
 #[derive(Debug, Error)]
