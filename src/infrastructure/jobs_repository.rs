@@ -38,3 +38,39 @@ impl<'a> JobRepository<'a> for InMemoryJobRepository<'a> {
         self.jobs.values().collect()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::domain::import::NewJob;
+    use crate::domain::jobs::{JobStatus, WorkerId};
+
+    fn check_contract<'a>(mut repo: impl JobRepository<'a>) {
+        let mut job = Job::new(NewJob::new("email_send", 1, 2).unwrap());
+        let id = *job.id();
+
+        assert_eq!(repo.get(id).err(), Some(RepoError::NotFound(id)));
+        assert_eq!(repo.update(job.clone()), Err(RepoError::NotFound(id)));
+        assert!(repo.list().is_empty());
+
+        assert_eq!(repo.insert(job.clone()), Ok(()));
+        assert_eq!(repo.get(id).unwrap().status(), &JobStatus::Pending);
+
+        let worker = WorkerId::generate();
+        job.start(worker).unwrap();
+        assert_eq!(repo.insert(job.clone()), Err(RepoError::AlreadyExists(id)));
+        assert_eq!(repo.get(id).unwrap().status(), &JobStatus::Pending);
+
+        assert_eq!(repo.update(job), Ok(()));
+        assert_eq!(
+            repo.get(id).unwrap().status(),
+            &JobStatus::Running { worker }
+        );
+        assert_eq!(repo.list().len(), 1);
+    }
+
+    #[test]
+    fn in_memory_repository_contract() {
+        check_contract(InMemoryJobRepository::default());
+    }
+}
