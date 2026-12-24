@@ -1,5 +1,4 @@
 use crate::application::errors::JobError;
-use crate::application::jobs_stat;
 use crate::domain::errors::TransitionError;
 use thiserror::Error;
 
@@ -11,8 +10,8 @@ pub enum RunError {
     FileRead(#[from] FileReadError),
     #[error(transparent)]
     Transition(#[from] TransitionError),
-    #[error("No jobs")]
-    NoJobs,
+    // #[error("No jobs")]
+    // NoJobs,
     #[error(transparent)]
     JobProcessing(#[from] JobError),
 }
@@ -105,9 +104,9 @@ mod tests {
         assert_eq!(error.to_string(), "cannot cancel from pending");
     }
 
-    #[test]
-    fn run_error_no_jobs() {
-        assert_eq!(RunError::NoJobs.to_string(), "No jobs");
-        assert!(RunError::NoJobs.source().is_none());
-    }
+    // #[test]
+    // fn run_error_no_jobs() {
+    //     assert_eq!(RunError::NoJobs.to_string(), "No jobs");
+    //     assert!(RunError::NoJobs.source().is_none());
+    // }
 }

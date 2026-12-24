@@ -10,7 +10,7 @@ use crate::application::jobs_service::JobService;
 use crate::application::jobs_stat::calc_jobs_stat;
 use crate::application::query::{run, top_priority};
 use crate::application::tasks_stat::count_tasks_stat;
-use crate::domain::jobs::{Job, WorkerId};
+use crate::domain::jobs::WorkerId;
 use crate::domain::query::TaskQuery;
 use crate::infrastructure::cli::{define_param, Command};
 use crate::infrastructure::csv_parser::parse_tasks;
@@ -99,6 +99,12 @@ fn run_command() -> Result<(), RunError> {
         // println!("{:?}", first.history());
 
         let (succeeded, dead_lettered, attempts) = calc_jobs_stat(&done);
+
+        if let Some(job) = done.first() {
+            if let Err(error) = service.cancel(*job.id()) {
+                println!("Cancel error: {}", error);
+            }
+        }
 
         println!(
             "{} задача Succeeded, {} DeadLettered {} спроб загалом",

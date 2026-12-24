@@ -50,7 +50,8 @@ pub enum RepoError {
     NotFound(JobId),
     #[error("job {0} already exists")]
     AlreadyExists(JobId),
-    #[error("repo {0} is  unavailable")]
+    #[allow(dead_code)]
+    #[error("repo {0} is unavailable")]
     Unavailable(String),
 }
 

@@ -29,7 +29,7 @@ impl<'a, R: JobRepository<'a>> JobService<R> {
         job.cancel()?;
         self.repo.update(job)?;
 
-        Ok(self.get(job_id)?)
+        self.get(job_id)
     }
 
     pub fn run_pending(&mut self, processor: &JobProcessor) -> Result<Vec<Job<'a>>, JobError> {
