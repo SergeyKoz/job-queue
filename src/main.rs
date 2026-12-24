@@ -6,15 +6,17 @@ use std::error::Error;
 use std::process::ExitCode;
 
 use crate::application::jobs_processor::{Handler, JobProcessor};
+use crate::application::jobs_service::JobService;
 use crate::application::jobs_stat::calc_jobs_stat;
 use crate::application::query::{run, top_priority};
 use crate::application::tasks_stat::count_tasks_stat;
-use crate::domain::jobs::{Job, WorkerId};
+use crate::domain::jobs::WorkerId;
 use crate::domain::query::TaskQuery;
 use crate::infrastructure::cli::{define_param, Command};
 use crate::infrastructure::csv_parser::parse_tasks;
 use crate::infrastructure::errors::RunError;
 use crate::infrastructure::file_reader::load_content;
+use crate::infrastructure::jobs_repository::InMemoryJobRepository;
 use crate::infrastructure::task_stat_renderer::render_tasks_stat;
 
 fn main() -> ExitCode {
@@ -34,7 +36,7 @@ fn run_command() -> Result<(), RunError> {
     let command = define_param(1)?.parse::<Command>()?;
 
     if command == Command::Preview {
-        let path = define_param(2)?; //.expect("No file were provided");
+        let path = define_param(2)?;
         println!("Reading file: {}", path);
         println!();
 
@@ -46,10 +48,10 @@ fn run_command() -> Result<(), RunError> {
     }
 
     if command == Command::Find {
-        let path = define_param(2)?; //.expect("No file were provided");
+        let path = define_param(2)?;
         println!("Reading file: {}", path);
 
-        let kind = define_param(3)?; //.expect("No kind were provided");
+        let kind = define_param(3)?;
         println!("Find kind: {}", kind);
 
         let content = load_content(&path)?;
@@ -68,12 +70,11 @@ fn run_command() -> Result<(), RunError> {
     }
 
     if command == Command::Run {
-        let path = define_param(2)?; //.expect("No file were provided");
+        let path = define_param(2)?;
         println!("Reading file: {}", path);
 
         let content = load_content(&path)?;
         let (tasks, _) = parse_tasks(&content);
-        let jobs = tasks.into_iter().map(|row| Job::new(row.job)).collect();
 
         let handler = Handler(|kind: &str, attempt: u8| -> Result<bool, String> {
             match (kind, attempt) {
@@ -84,14 +85,26 @@ fn run_command() -> Result<(), RunError> {
             }
         });
 
+        let repo = InMemoryJobRepository::default();
+        let mut service = JobService::new(repo);
         let processor = JobProcessor::new(handler, WorkerId::generate());
-        let done = processor.run_all(jobs)?;
+        let _ = service.import_jobs(&tasks);
+        let done = service.run_pending(&processor)?;
 
-        let first = done.first().ok_or(RunError::NoJobs)?;
-        println!("{:?}", first.id());
-        println!("{:?}", first.history());
+        // let jobs = tasks.into_iter().map(|row| Job::new(row.job)).collect();
+        // let done = processor.run_all(jobs)?;
+        //
+        // let first = done.first().ok_or(RunError::NoJobs)?;
+        // println!("{:?}", first.id());
+        // println!("{:?}", first.history());
 
         let (succeeded, dead_lettered, attempts) = calc_jobs_stat(&done);
+
+        if let Some(job) = done.first() {
+            if let Err(error) = service.cancel(*job.id()) {
+                println!("Cancel error: {}", error);
+            }
+        }
 
         println!(
             "{} задача Succeeded, {} DeadLettered {} спроб загалом",

@@ -23,7 +23,7 @@ impl Priority {
     }
 }
 
-#[derive(PartialEq, Debug)]
+#[derive(PartialEq, Debug, Clone)]
 pub struct NewJob<'a> {
     kind: &'a str,
     priority: Priority,

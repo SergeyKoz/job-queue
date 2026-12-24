@@ -1,14 +1,20 @@
-use crate::domain::errors::TransitionError;
-use crate::domain::import::NewJob;
+use crate::domain::errors::{RepoError, TransitionError};
+use crate::domain::import::{NewJob, Priority};
+use std::fmt;
 use uuid::Uuid;
 
-#[derive(Debug)]
-#[expect(dead_code)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct JobId(Uuid);
 
 impl JobId {
     pub fn generate() -> JobId {
         JobId(Uuid::new_v4())
+    }
+}
+
+impl fmt::Display for JobId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.0.fmt(f)
     }
 }
 
@@ -21,7 +27,7 @@ impl WorkerId {
     }
 }
 
-#[derive(PartialEq, Debug)]
+#[derive(PartialEq, Debug, Clone)]
 pub enum JobStatus {
     Pending,
     Running { worker: WorkerId },
@@ -61,6 +67,7 @@ pub enum JobEvent {
     Cancelled,
 }
 
+#[derive(Clone)]
 pub struct Job<'a> {
     #[allow(dead_code)]
     id: JobId,
@@ -88,6 +95,10 @@ impl Job<'_> {
 
     pub fn kind(&self) -> &str {
         self.task.kind()
+    }
+
+    pub fn priority(&self) -> Priority {
+        self.task.priority()
     }
 
     pub fn attempts(&self) -> u8 {
@@ -169,6 +180,13 @@ impl Job<'_> {
             from: self.status.name(),
         }
     }
+}
+
+pub trait JobRepository<'a> {
+    fn insert(&mut self, job: Job<'a>) -> Result<(), RepoError>;
+    fn update(&mut self, job: Job<'a>) -> Result<(), RepoError>;
+    fn get(&mut self, job_id: JobId) -> Result<&Job<'a>, RepoError>;
+    fn list(&mut self) -> Result<Vec<&Job<'a>>, RepoError>;
 }
 
 #[cfg(test)]

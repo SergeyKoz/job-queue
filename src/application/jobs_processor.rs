@@ -1,5 +1,7 @@
+use crate::application::errors::JobError;
 use crate::domain::errors::TransitionError;
-use crate::domain::jobs::{Job, WorkerId};
+use crate::domain::jobs::{Job, JobRepository, JobStatus, WorkerId};
+use std::cmp::Reverse;
 use std::collections::VecDeque;
 
 pub struct Handler(pub fn(kind: &str, attempt: u8) -> Result<bool, String>);
@@ -20,6 +22,7 @@ impl JobProcessor {
         JobProcessor { handler, worker }
     }
 
+    #[allow(dead_code)]
     pub fn run_all<'a>(
         &self,
         mut queue: VecDeque<Job<'a>>,
@@ -33,6 +36,36 @@ impl JobProcessor {
                 queue.push_back(job);
             }
         }
+        Ok(done)
+    }
+
+    pub fn run_pending<'a, R: JobRepository<'a>>(
+        &self,
+        repo: &mut R,
+    ) -> Result<Vec<Job<'a>>, JobError> {
+        // cloned() відпускає позику repo, тож нижче можна викликати update
+        let mut pending: Vec<Job<'a>> = repo
+            .list()?
+            .into_iter()
+            .filter(|job| matches!(job.status(), JobStatus::Pending))
+            .cloned()
+            .collect();
+        pending.sort_by_key(|job| Reverse(job.priority().get()));
+
+        let mut queue = VecDeque::from(pending);
+        let mut done = Vec::with_capacity(queue.len());
+
+        while let Some(mut job) = queue.pop_front() {
+            self.run_once(&mut job)?; // TransitionError -> JobError
+            repo.update(job.clone())?; // RepoError -> JobError
+
+            if job.status().is_finished() {
+                done.push(job);
+            } else {
+                queue.push_back(job); // Failed: повтор у кінці черги
+            }
+        }
+
         Ok(done)
     }
 
@@ -51,6 +84,7 @@ mod tests {
     use super::*;
     use crate::domain::import::NewJob;
     use crate::domain::jobs::{Job, JobEvent, JobStatus};
+    use crate::infrastructure::jobs_repository::InMemoryJobRepository;
 
     fn create_job(kind: &str, max_attempts: u8) -> Job<'_> {
         Job::new(NewJob::new(kind, 1, max_attempts).unwrap())
@@ -229,5 +263,59 @@ mod tests {
                 from: "succeeded"
             })
         ));
+    }
+
+    #[test]
+    fn run_pending_processes_only_pending_jobs_by_priority() {
+        let worker = WorkerId::generate();
+        let processor = JobProcessor::new(
+            Handler(|kind: &str, attempt: u8| -> Result<bool, String> {
+                match (kind, attempt) {
+                    ("high", 1) => Err("timeout".to_string()),
+                    ("medium", _) => Ok(false),
+                    _ => Ok(true),
+                }
+            }),
+            worker,
+        );
+
+        let mut repo = InMemoryJobRepository::default();
+        for (kind, priority) in [("low", 1), ("high", 9), ("medium", 5)] {
+            repo.insert(Job::new(NewJob::new(kind, priority, 2).unwrap()))
+                .unwrap();
+        }
+
+        let mut running = create_job("running", 2);
+        running.start(worker).unwrap();
+        let running_id = *running.id();
+        repo.insert(running).unwrap();
+
+        let done = processor.run_pending(&mut repo).unwrap();
+
+        // "high" падає на першій спробі, тому завершується останньою
+        let results: Vec<_> = done
+            .iter()
+            .map(|job| (job.kind(), job.status().clone(), job.attempts()))
+            .collect();
+        assert_eq!(
+            results,
+            [
+                ("medium", JobStatus::Canceled, 1),
+                ("low", JobStatus::Succeeded, 1),
+                ("high", JobStatus::Succeeded, 2),
+            ]
+        );
+
+        // результати збережено в репозиторії
+        for job in &done {
+            let saved = repo.get(*job.id()).unwrap();
+            assert_eq!(saved.status(), job.status());
+            assert_eq!(saved.history(), job.history());
+        }
+
+        // job не в статусі Pending лишилась без змін
+        let running = repo.get(running_id).unwrap();
+        assert_eq!(running.status(), &JobStatus::Running { worker });
+        assert_eq!(running.attempts(), 1);
     }
 }
