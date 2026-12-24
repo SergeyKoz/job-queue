@@ -186,7 +186,7 @@ pub trait JobRepository<'a> {
     fn insert(&mut self, job: Job<'a>) -> Result<(), RepoError>;
     fn update(&mut self, job: Job<'a>) -> Result<(), RepoError>;
     fn get(&mut self, job_id: JobId) -> Result<&Job<'a>, RepoError>;
-    fn list(&mut self) -> Vec<&Job<'a>>;
+    fn list(&mut self) -> Result<Vec<&Job<'a>>, RepoError>;
 }
 
 #[cfg(test)]

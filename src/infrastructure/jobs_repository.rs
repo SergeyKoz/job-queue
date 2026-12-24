@@ -34,8 +34,8 @@ impl<'a> JobRepository<'a> for InMemoryJobRepository<'a> {
         self.jobs.get(&job_id).ok_or(RepoError::NotFound(job_id))
     }
 
-    fn list(&mut self) -> Vec<&Job<'a>> {
-        self.jobs.values().collect()
+    fn list(&mut self) -> Result<Vec<&Job<'a>>, RepoError> {
+        Ok(self.jobs.values().collect())
     }
 }
 
@@ -51,7 +51,7 @@ mod tests {
 
         assert_eq!(repo.get(id).err(), Some(RepoError::NotFound(id)));
         assert_eq!(repo.update(job.clone()), Err(RepoError::NotFound(id)));
-        assert!(repo.list().is_empty());
+        assert!(repo.list().unwrap().is_empty());
 
         assert_eq!(repo.insert(job.clone()), Ok(()));
         assert_eq!(repo.get(id).unwrap().status(), &JobStatus::Pending);
@@ -66,7 +66,7 @@ mod tests {
             repo.get(id).unwrap().status(),
             &JobStatus::Running { worker }
         );
-        assert_eq!(repo.list().len(), 1);
+        assert_eq!(repo.list().unwrap().len(), 1);
     }
 
     #[test]

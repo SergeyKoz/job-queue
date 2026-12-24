@@ -45,7 +45,7 @@ impl JobProcessor {
     ) -> Result<Vec<Job<'a>>, JobError> {
         // cloned() відпускає позику repo, тож нижче можна викликати update
         let mut pending: Vec<Job<'a>> = repo
-            .list()
+            .list()?
             .into_iter()
             .filter(|job| matches!(job.status(), JobStatus::Pending))
             .cloned()

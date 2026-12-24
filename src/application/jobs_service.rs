@@ -46,3 +46,117 @@ impl<'a, R: JobRepository<'a>> JobService<R> {
         Ok(ids)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::application::jobs_processor::Handler;
+    use crate::domain::errors::{RepoError, TransitionError};
+    use crate::domain::jobs::{JobStatus, WorkerId};
+    use crate::infrastructure::jobs_repository::InMemoryJobRepository;
+
+    struct BrokenRepository;
+
+    fn unavailable() -> RepoError {
+        RepoError::Unavailable("test".to_string())
+    }
+
+    impl<'a> JobRepository<'a> for BrokenRepository {
+        fn insert(&mut self, _: Job<'a>) -> Result<(), RepoError> {
+            Err(unavailable())
+        }
+
+        fn update(&mut self, _: Job<'a>) -> Result<(), RepoError> {
+            Err(unavailable())
+        }
+
+        fn get(&mut self, _: JobId) -> Result<&Job<'a>, RepoError> {
+            Err(unavailable())
+        }
+
+        fn list(&mut self) -> Result<Vec<&Job<'a>>, RepoError> {
+            Err(unavailable())
+        }
+    }
+
+    fn assert_unavailable<T>(result: Result<T, JobError>) {
+        assert!(matches!(
+            result,
+            Err(JobError::Repo(RepoError::Unavailable(_)))
+        ));
+    }
+
+    fn new_job(kind: &str) -> NewJob<'_> {
+        NewJob::new(kind, 1, 2).unwrap()
+    }
+
+    #[test]
+    fn create_and_get_job() {
+        let mut service = JobService::new(InMemoryJobRepository::default());
+
+        let id = service.create(new_job("email_send")).unwrap();
+
+        let job = service.get(id).unwrap();
+        assert_eq!(job.kind(), "email_send");
+        assert_eq!(job.status(), &JobStatus::Pending);
+
+        let unknown = JobId::generate();
+        assert!(matches!(
+            service.get(unknown),
+            Err(JobError::Repo(RepoError::NotFound(id))) if id == unknown
+        ));
+    }
+
+    #[test]
+    fn cancel_only_running_job() {
+        let mut service = JobService::new(InMemoryJobRepository::default());
+        let id = service.create(new_job("email_send")).unwrap();
+
+        assert!(matches!(
+            service.cancel(id),
+            Err(JobError::Transition(TransitionError {
+                action: "cancel",
+                from: "pending"
+            }))
+        ));
+        assert_eq!(service.get(id).unwrap().status(), &JobStatus::Pending);
+
+        let mut job = service.get(id).unwrap().clone();
+        job.start(WorkerId::generate()).unwrap();
+        service.repo.update(job).unwrap();
+
+        assert_eq!(service.cancel(id).unwrap().status(), &JobStatus::Canceled);
+        assert_eq!(service.get(id).unwrap().status(), &JobStatus::Canceled);
+    }
+
+    #[test]
+    fn import_and_run_jobs() {
+        let rows = ["email_send", "image_resize"].map(|kind| TaskRow { job: new_job(kind) });
+        let mut service = JobService::new(InMemoryJobRepository::default());
+        let processor = JobProcessor::new(Handler(|_, _| Ok(true)), WorkerId::generate());
+
+        let ids = service.import_jobs(&rows).unwrap();
+        assert_eq!(ids.len(), 2);
+        assert_eq!(service.get(ids[1]).unwrap().kind(), "image_resize");
+
+        assert_eq!(service.run_pending(&processor).unwrap().len(), 2);
+        for id in ids {
+            assert_eq!(service.get(id).unwrap().status(), &JobStatus::Succeeded);
+        }
+    }
+
+    #[test]
+    fn broken_repository_error_is_propagated() {
+        let rows = [TaskRow {
+            job: new_job("email_send"),
+        }];
+        let mut service = JobService::new(BrokenRepository);
+        let processor = JobProcessor::new(Handler(|_, _| Ok(true)), WorkerId::generate());
+
+        assert_unavailable(service.create(new_job("email_send")));
+        assert_unavailable(service.get(JobId::generate()));
+        assert_unavailable(service.cancel(JobId::generate()));
+        assert_unavailable(service.import_jobs(&rows));
+        assert_unavailable(service.run_pending(&processor));
+    }
+}
