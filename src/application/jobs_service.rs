@@ -20,11 +20,11 @@ impl<'a, R: JobRepository<'a>> JobService<R> {
         Ok(id)
     }
 
-    pub fn get(&mut self, job_id: JobId) -> Result<&Job<'a>, JobError> {
+    pub fn get(&mut self, job_id: JobId) -> Result<Job<'a>, JobError> {
         Ok(self.repo.get(job_id)?)
     }
 
-    pub fn cancel(&mut self, job_id: JobId) -> Result<&Job<'a>, JobError> {
+    pub fn cancel(&mut self, job_id: JobId) -> Result<Job<'a>, JobError> {
         let mut job = self.get(job_id)?.clone();
         job.cancel()?;
         self.repo.update(job)?;
@@ -32,6 +32,7 @@ impl<'a, R: JobRepository<'a>> JobService<R> {
         self.get(job_id)
     }
 
+    #[allow(dead_code)]
     pub fn run_pending(&mut self, processor: &JobProcessor) -> Result<Vec<Job<'a>>, JobError> {
         processor.run_pending(&mut self.repo)
     }
@@ -52,7 +53,7 @@ mod tests {
     use super::*;
     use crate::application::jobs_processor::Handler;
     use crate::domain::errors::{RepoError, TransitionError};
-    use crate::domain::jobs::{JobStatus, WorkerId};
+    use crate::domain::jobs::{JobEvent, JobStatus, WorkerId};
     use crate::infrastructure::jobs_repository::InMemoryJobRepository;
 
     struct BrokenRepository;
@@ -62,19 +63,27 @@ mod tests {
     }
 
     impl<'a> JobRepository<'a> for BrokenRepository {
-        fn insert(&mut self, _: Job<'a>) -> Result<(), RepoError> {
+        fn insert(&self, _: Job<'a>) -> Result<(), RepoError> {
             Err(unavailable())
         }
 
-        fn update(&mut self, _: Job<'a>) -> Result<(), RepoError> {
+        fn update(&self, _: Job<'a>) -> Result<(), RepoError> {
             Err(unavailable())
         }
 
-        fn get(&mut self, _: JobId) -> Result<&Job<'a>, RepoError> {
+        fn get(&self, _: JobId) -> Result<Job<'a>, RepoError> {
             Err(unavailable())
         }
 
-        fn list(&mut self) -> Result<Vec<&Job<'a>>, RepoError> {
+        fn list(&self) -> Result<Vec<Job<'a>>, RepoError> {
+            Err(unavailable())
+        }
+
+        fn claim_next(&self, _worker: WorkerId) -> Result<Option<Job<'a>>, RepoError> {
+            Err(unavailable())
+        }
+
+        fn events(&self, _id: JobId) -> Result<Vec<JobEvent>, RepoError> {
             Err(unavailable())
         }
     }

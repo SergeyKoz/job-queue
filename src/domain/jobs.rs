@@ -67,9 +67,15 @@ pub enum JobEvent {
     Cancelled,
 }
 
+pub struct StoredEvent {
+    #[allow(dead_code)]
+    pub job_id: JobId,
+    #[allow(dead_code)]
+    pub event: JobEvent,
+}
+
 #[derive(Clone)]
 pub struct Job<'a> {
-    #[allow(dead_code)]
     id: JobId,
     task: NewJob<'a>,
     attempts: u8,
@@ -88,7 +94,6 @@ impl Job<'_> {
         }
     }
 
-    #[allow(dead_code)]
     pub fn id(&self) -> &JobId {
         &self.id
     }
@@ -109,7 +114,6 @@ impl Job<'_> {
         &self.status
     }
 
-    #[allow(dead_code)]
     pub fn history(&self) -> &[JobEvent] {
         &self.history
     }
@@ -183,10 +187,14 @@ impl Job<'_> {
 }
 
 pub trait JobRepository<'a> {
-    fn insert(&mut self, job: Job<'a>) -> Result<(), RepoError>;
-    fn update(&mut self, job: Job<'a>) -> Result<(), RepoError>;
-    fn get(&mut self, job_id: JobId) -> Result<&Job<'a>, RepoError>;
-    fn list(&mut self) -> Result<Vec<&Job<'a>>, RepoError>;
+    fn insert(&self, job: Job<'a>) -> Result<(), RepoError>;
+    fn update(&self, job: Job<'a>) -> Result<(), RepoError>;
+    fn get(&self, job_id: JobId) -> Result<Job<'a>, RepoError>;
+    fn list(&self) -> Result<Vec<Job<'a>>, RepoError>;
+    fn claim_next(&self, worker: WorkerId) -> Result<Option<Job<'a>>, RepoError>;
+
+    #[allow(dead_code)]
+    fn events(&self, id: JobId) -> Result<Vec<JobEvent>, RepoError>;
 }
 
 #[cfg(test)]

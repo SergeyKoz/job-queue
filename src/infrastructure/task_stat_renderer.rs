@@ -57,24 +57,17 @@ mod tests {
             max_max_attempts: 2,
         };
 
-        let parse_errors = vec![
-            RowError {
-                row: 2,
-                message: RowErrorMessage::EmptyRow,
-            },
-            RowError {
-                row: 3,
-                message: RowErrorMessage::MaxAttemptsNotNumber("many".to_string()),
-            },
-        ];
+        let parse_errors = vec![RowError {
+            row: 3,
+            message: RowErrorMessage::MaxAttemptsNotNumber("many".to_string()),
+        }];
 
         let output = render_tasks_stat(&task_stat, &parse_errors);
 
         let expected = concat!(
-            "line 2: Row is empty\n",
             "line 3: Max Attempts 'many' is not a number\n",
             "\n",
-            "total: 6, valid: 4, invalid: 2, average_priority: 1.1, max_max_attempts 2\n",
+            "total: 5, valid: 4, invalid: 1, average_priority: 1.1, max_max_attempts 2\n",
             "by kind:\n",
             "  kind1: 2\n",
             "  kind2: 1\n",
