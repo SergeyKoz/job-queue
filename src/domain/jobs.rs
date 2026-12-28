@@ -183,10 +183,12 @@ impl Job<'_> {
 }
 
 pub trait JobRepository<'a> {
-    fn insert(&mut self, job: Job<'a>) -> Result<(), RepoError>;
-    fn update(&mut self, job: Job<'a>) -> Result<(), RepoError>;
-    fn get(&mut self, job_id: JobId) -> Result<&Job<'a>, RepoError>;
-    fn list(&mut self) -> Result<Vec<&Job<'a>>, RepoError>;
+    fn insert(&self, job: Job<'a>) -> Result<(), RepoError>;
+    fn update(&self, job: Job<'a>) -> Result<(), RepoError>;
+    fn get(&self, job_id: JobId) -> Result<Job<'a>, RepoError>;
+    fn list(&self) -> Result<Vec<Job<'a>>, RepoError>;
+    fn claim_next(&self, worker: WorkerId) -> Result<Option<Job<'a>>, RepoError>;
+    fn events(&self, id: JobId) -> Result<Vec<JobEvent>, RepoError>;
 }
 
 #[cfg(test)]

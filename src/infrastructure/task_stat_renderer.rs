@@ -57,16 +57,10 @@ mod tests {
             max_max_attempts: 2,
         };
 
-        let parse_errors = vec![
-            RowError {
-                row: 2,
-                message: RowErrorMessage::EmptyRow,
-            },
-            RowError {
-                row: 3,
-                message: RowErrorMessage::MaxAttemptsNotNumber("many".to_string()),
-            },
-        ];
+        let parse_errors = vec![RowError {
+            row: 3,
+            message: RowErrorMessage::MaxAttemptsNotNumber("many".to_string()),
+        }];
 
         let output = render_tasks_stat(&task_stat, &parse_errors);
 

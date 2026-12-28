@@ -1,4 +1,5 @@
 use crate::domain::jobs::JobId;
+use std::sync::PoisonError;
 use thiserror::Error;
 
 #[derive(PartialEq, Debug, Error)]
@@ -11,8 +12,6 @@ pub struct RowError {
 
 #[derive(PartialEq, Debug, Error)]
 pub enum RowErrorMessage {
-    #[error("Row is empty")]
-    EmptyRow,
     #[error("Expected 3 fields, found {0}")]
     TooFewFields(usize),
     #[error("Kind cannot be empty")]
@@ -23,8 +22,6 @@ pub enum RowErrorMessage {
     MaxAttemptsNotNumber(String),
     #[error(transparent)]
     Invalid(#[from] ValidationError),
-    #[error("Row already exists")]
-    DuplicateRow,
 }
 
 #[derive(PartialEq, Debug, Error)]
@@ -50,9 +47,17 @@ pub enum RepoError {
     NotFound(JobId),
     #[error("job {0} already exists")]
     AlreadyExists(JobId),
+    #[error("job {0} was modified concurrently")]
+    Conflict(JobId),
     #[allow(dead_code)]
     #[error("repo {0} is unavailable")]
     Unavailable(String),
+}
+
+impl<T> From<PoisonError<T>> for RepoError {
+    fn from(error: PoisonError<T>) -> Self {
+        RepoError::Unavailable(error.to_string())
+    }
 }
 
 #[cfg(test)]
@@ -79,7 +84,6 @@ mod tests {
     #[test]
     fn row_error_message_messages() {
         let cases = [
-            (RowErrorMessage::EmptyRow, "Row is empty"),
             (
                 RowErrorMessage::TooFewFields(2),
                 "Expected 3 fields, found 2",
@@ -97,7 +101,6 @@ mod tests {
                 RowErrorMessage::Invalid(ValidationError::PriorityOutOfRange(42)),
                 "priority 42 is out of range 0..=10",
             ),
-            (RowErrorMessage::DuplicateRow, "Row already exists"),
         ];
 
         for (error, expected) in cases {

@@ -1,17 +1,9 @@
 use crate::domain::errors::{RowError, RowErrorMessage};
 use crate::domain::import::NewJob;
 use crate::domain::import::TaskRow;
-use std::collections::HashSet;
 
 fn parse_row(index: usize, row: &str) -> Result<TaskRow<'_>, RowError> {
     let fields: Vec<&str> = row.split(',').collect();
-
-    if row.trim().is_empty() {
-        return Err(RowError {
-            row: index,
-            message: RowErrorMessage::EmptyRow,
-        });
-    }
 
     if fields.len() != 3 {
         return Err(RowError {
@@ -51,15 +43,9 @@ fn parse_row(index: usize, row: &str) -> Result<TaskRow<'_>, RowError> {
 pub fn parse_tasks(content: &str) -> (Vec<TaskRow<'_>>, Vec<RowError>) {
     let mut tasks = Vec::new();
     let mut parse_errors = Vec::new();
-    let mut exist_rows = HashSet::new();
 
     for (index, row) in content.lines().enumerate() {
-        if !exist_rows.insert(row) {
-            parse_errors.push(RowError {
-                row: index + 1,
-                message: RowErrorMessage::DuplicateRow,
-            });
-
+        if row.trim().is_empty() {
             continue;
         }
 
@@ -111,10 +97,6 @@ mod tests {
         assert_eq!(
             errors,
             [
-                RowError {
-                    row: 2,
-                    message: RowErrorMessage::EmptyRow
-                },
                 RowError {
                     row: 3,
                     message: RowErrorMessage::TooFewFields(1)
@@ -176,31 +158,16 @@ mod tests {
         );
     }
 
-    #[test]
-    fn whitespace_only_row_is_empty() {
-        let (_, errors) = parse_tasks("   ");
-
-        assert_eq!(
-            errors,
-            [RowError {
-                row: 1,
-                message: RowErrorMessage::EmptyRow
-            }]
-        );
-    }
-
-    #[test]
-    fn filter_doubles() {
-        let (parsed, errors) = parse_tasks("kind1,1,1\nkind1,1,1");
-
-        assert_eq!(parsed, [task("kind1", 1, 1)]);
-
-        assert_eq!(
-            errors,
-            [RowError {
-                row: 2,
-                message: RowErrorMessage::DuplicateRow
-            }]
-        );
-    }
+    // #[test]
+    // fn whitespace_only_row_is_empty() {
+    //     let (_, errors) = parse_tasks("   ");
+    //
+    //     assert_eq!(
+    //         errors,
+    //         [RowError {
+    //             row: 1,
+    //             message: RowErrorMessage::EmptyRow
+    //         }]
+    //     );
+    // }
 }

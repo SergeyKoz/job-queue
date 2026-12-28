@@ -85,18 +85,22 @@ fn run_command() -> Result<(), RunError> {
             }
         });
 
-        let repo = InMemoryJobRepository::default();
-        let mut service = JobService::new(repo);
-        let processor = JobProcessor::new(handler, WorkerId::generate());
-        let _ = service.import_jobs(&tasks);
-        let done = service.run_pending(&processor)?;
-
+        // first iteration
         // let jobs = tasks.into_iter().map(|row| Job::new(row.job)).collect();
         // let done = processor.run_all(jobs)?;
-        //
-        // let first = done.first().ok_or(RunError::NoJobs)?;
-        // println!("{:?}", first.id());
-        // println!("{:?}", first.history());
+
+        let repo = InMemoryJobRepository::default();
+        let mut service = JobService::new(repo.clone());
+        let processor = JobProcessor::new(handler, WorkerId::generate());
+        let _ = service.import_jobs(&tasks);
+        // let done = service.run_pending(&processor)?;
+
+        let mut done = Vec::new();
+        while let Some(job) = processor.process_next(&repo)? {
+            if job.status().is_finished() {
+                done.push(job); // Failed не додаємо: її ще візьмуть повторно
+            }
+        }
 
         let (succeeded, dead_lettered, attempts) = calc_jobs_stat(&done);
 

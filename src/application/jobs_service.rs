@@ -20,11 +20,11 @@ impl<'a, R: JobRepository<'a>> JobService<R> {
         Ok(id)
     }
 
-    pub fn get(&mut self, job_id: JobId) -> Result<&Job<'a>, JobError> {
+    pub fn get(&mut self, job_id: JobId) -> Result<Job<'a>, JobError> {
         Ok(self.repo.get(job_id)?)
     }
 
-    pub fn cancel(&mut self, job_id: JobId) -> Result<&Job<'a>, JobError> {
+    pub fn cancel(&mut self, job_id: JobId) -> Result<Job<'a>, JobError> {
         let mut job = self.get(job_id)?.clone();
         job.cancel()?;
         self.repo.update(job)?;
@@ -52,7 +52,7 @@ mod tests {
     use super::*;
     use crate::application::jobs_processor::Handler;
     use crate::domain::errors::{RepoError, TransitionError};
-    use crate::domain::jobs::{JobStatus, WorkerId};
+    use crate::domain::jobs::{JobEvent, JobStatus, WorkerId};
     use crate::infrastructure::jobs_repository::InMemoryJobRepository;
 
     struct BrokenRepository;
@@ -62,20 +62,28 @@ mod tests {
     }
 
     impl<'a> JobRepository<'a> for BrokenRepository {
-        fn insert(&mut self, _: Job<'a>) -> Result<(), RepoError> {
+        fn insert(&self, _: Job<'a>) -> Result<(), RepoError> {
             Err(unavailable())
         }
 
-        fn update(&mut self, _: Job<'a>) -> Result<(), RepoError> {
+        fn update(&self, _: Job<'a>) -> Result<(), RepoError> {
             Err(unavailable())
         }
 
-        fn get(&mut self, _: JobId) -> Result<&Job<'a>, RepoError> {
+        fn get(&self, _: JobId) -> Result<Job<'a>, RepoError> {
             Err(unavailable())
         }
 
-        fn list(&mut self) -> Result<Vec<&Job<'a>>, RepoError> {
+        fn list(&self) -> Result<Vec<Job<'a>>, RepoError> {
             Err(unavailable())
+        }
+
+        fn claim_next(&self, worker: WorkerId) -> Result<Option<Job<'a>>, RepoError> {
+            todo!()
+        }
+
+        fn events(&self, id: JobId) -> Result<Vec<JobEvent>, RepoError> {
+            todo!()
         }
     }
 

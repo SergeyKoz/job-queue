@@ -48,7 +48,7 @@ impl JobProcessor {
             .list()?
             .into_iter()
             .filter(|job| matches!(job.status(), JobStatus::Pending))
-            .cloned()
+            // .cloned()
             .collect();
         pending.sort_by_key(|job| Reverse(job.priority().get()));
 
@@ -69,8 +69,26 @@ impl JobProcessor {
         Ok(done)
     }
 
+    pub fn process_next<'a, R: JobRepository<'a>>(
+        &self,
+        repo: &R,
+    ) -> Result<Option<Job<'a>>, JobError> {
+        let Some(mut job) = repo.claim_next(self.worker)? else {
+            return Ok(None);
+        };
+
+        self.execute(&mut job)?; // без lock
+        repo.update(job.clone())?;
+
+        Ok(Some(job))
+    }
+
     fn run_once(&self, job: &mut Job) -> Result<(), TransitionError> {
         job.start(self.worker)?;
+        self.execute(job)
+    }
+
+    fn execute(&self, job: &mut Job) -> Result<(), TransitionError> {
         match self.handler.call(job.kind(), job.attempts()) {
             Ok(true) => job.succeed(),
             Ok(false) => job.cancel(),
