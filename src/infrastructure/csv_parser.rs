@@ -157,17 +157,4 @@ mod tests {
             ]
         );
     }
-
-    // #[test]
-    // fn whitespace_only_row_is_empty() {
-    //     let (_, errors) = parse_tasks("   ");
-    //
-    //     assert_eq!(
-    //         errors,
-    //         [RowError {
-    //             row: 1,
-    //             message: RowErrorMessage::EmptyRow
-    //         }]
-    //     );
-    // }
 }

@@ -39,6 +39,7 @@ impl JobProcessor {
         Ok(done)
     }
 
+    #[allow(dead_code)]
     pub fn run_pending<'a, R: JobRepository<'a>>(
         &self,
         repo: &mut R,
@@ -48,7 +49,6 @@ impl JobProcessor {
             .list()?
             .into_iter()
             .filter(|job| matches!(job.status(), JobStatus::Pending))
-            // .cloned()
             .collect();
         pending.sort_by_key(|job| Reverse(job.priority().get()));
 

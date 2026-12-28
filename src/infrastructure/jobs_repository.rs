@@ -1,6 +1,6 @@
 use crate::domain::errors::RepoError;
-use crate::domain::jobs::{Job, JobEvent, JobId, JobRepository, JobStatus, WorkerId};
-use crate::infrastructure::in_memory_db::{InMemoryDatabase, StoredEvent};
+use crate::domain::jobs::{Job, JobEvent, JobId, JobRepository, JobStatus, StoredEvent, WorkerId};
+use crate::infrastructure::in_memory_db::InMemoryDatabase;
 use std::sync::{Arc, RwLock};
 
 #[derive(Default, Clone)]
@@ -110,6 +110,15 @@ mod tests {
     use super::*;
     use crate::domain::import::NewJob;
     use crate::domain::jobs::{JobStatus, WorkerId};
+    use std::collections::HashSet;
+    use std::sync::Barrier;
+    use std::thread;
+
+    const THREADS: usize = 8;
+
+    fn new_job(priority: u8) -> Job<'static> {
+        Job::new(NewJob::new("email_send", priority, 2).unwrap())
+    }
 
     fn check_contract<'a>(repo: impl JobRepository<'a>) {
         let mut job = Job::new(NewJob::new("email_send", 1, 2).unwrap());
@@ -138,5 +147,134 @@ mod tests {
     #[test]
     fn in_memory_repository_contract() {
         check_contract(InMemoryJobRepository::default());
+    }
+
+    #[test]
+    fn concurrent_inserts_lose_no_jobs() {
+        const JOBS_PER_THREAD: usize = 50;
+
+        let repo = InMemoryJobRepository::default();
+        let barrier = Barrier::new(THREADS);
+
+        let inserted: HashSet<JobId> = thread::scope(|scope| {
+            let handles: Vec<_> = (0..THREADS)
+                .map(|_| {
+                    scope.spawn(|| {
+                        barrier.wait();
+                        (0..JOBS_PER_THREAD)
+                            .map(|_| {
+                                let job = new_job(1);
+                                let id = *job.id();
+                                repo.insert(job).unwrap();
+                                id
+                            })
+                            .collect::<Vec<_>>()
+                    })
+                })
+                .collect();
+
+            handles
+                .into_iter()
+                .flat_map(|handle| handle.join().unwrap())
+                .collect()
+        });
+
+        let stored: HashSet<JobId> = repo.list().unwrap().iter().map(|job| *job.id()).collect();
+
+        assert_eq!(stored.len(), THREADS * JOBS_PER_THREAD);
+        assert_eq!(stored, inserted);
+        for id in stored {
+            assert_eq!(repo.events(id).unwrap(), [JobEvent::Created]);
+        }
+    }
+
+    #[test]
+    fn concurrent_updates_of_same_version_conflict() {
+        let repo = InMemoryJobRepository::default();
+        let job = new_job(1);
+        let id = *job.id();
+        repo.insert(job).unwrap();
+
+        let barrier = Barrier::new(2);
+
+        // обидва потоки змінюють копію тієї самої версії задачі
+        let results = thread::scope(|scope| {
+            [WorkerId::generate(), WorkerId::generate()]
+                .map(|worker| {
+                    let mut copy = repo.get(id).unwrap();
+                    let (repo, barrier) = (&repo, &barrier);
+                    scope.spawn(move || {
+                        copy.start(worker).unwrap();
+                        barrier.wait();
+                        (worker, repo.update(copy))
+                    })
+                })
+                .map(|handle| handle.join().unwrap())
+        });
+
+        // порядок потоків невідомий, але переможець завжди один
+        let (winner, loser) = match &results {
+            [(worker, Ok(())), (_, error)] | [(_, error), (worker, Ok(()))] => (*worker, error),
+            _ => panic!("both updates failed: {results:?}"),
+        };
+        assert_eq!(loser, &Err(RepoError::Conflict(id)));
+
+        // у сховищі й журналі лише зміни переможця
+        let expected = [
+            JobEvent::Created,
+            JobEvent::Started {
+                worker: winner,
+                attempt: 1,
+            },
+        ];
+        let saved = repo.get(id).unwrap();
+        assert_eq!(saved.status(), &JobStatus::Running { worker: winner });
+        assert_eq!(saved.history(), expected);
+        assert_eq!(repo.events(id).unwrap(), expected);
+    }
+
+    #[test]
+    fn concurrent_claims_take_each_job_once() {
+        const JOBS: usize = 100;
+
+        let repo = InMemoryJobRepository::default();
+        for i in 0..JOBS {
+            repo.insert(new_job((i % 11) as u8)).unwrap();
+        }
+
+        let barrier = Barrier::new(THREADS);
+
+        let claimed: Vec<JobId> = thread::scope(|scope| {
+            let handles: Vec<_> = (0..THREADS)
+                .map(|_| {
+                    scope.spawn(|| {
+                        let worker = WorkerId::generate();
+                        let mut ids = Vec::new();
+
+                        barrier.wait();
+                        while let Some(job) = repo.claim_next(worker).unwrap() {
+                            assert_eq!(job.status(), &JobStatus::Running { worker });
+                            ids.push(*job.id());
+                        }
+                        ids
+                    })
+                })
+                .collect();
+
+            handles
+                .into_iter()
+                .flat_map(|handle| handle.join().unwrap())
+                .collect()
+        });
+
+        // Vec рахує всі видачі, HashSet — унікальні задачі
+        let unique: HashSet<JobId> = claimed.iter().copied().collect();
+        assert_eq!(claimed.len(), JOBS);
+        assert_eq!(unique.len(), JOBS);
+
+        for job in repo.list().unwrap() {
+            assert!(unique.contains(job.id()));
+            assert_eq!(job.attempts(), 1);
+        }
     }
 }

@@ -49,7 +49,6 @@ pub enum RepoError {
     AlreadyExists(JobId),
     #[error("job {0} was modified concurrently")]
     Conflict(JobId),
-    #[allow(dead_code)]
     #[error("repo {0} is unavailable")]
     Unavailable(String),
 }

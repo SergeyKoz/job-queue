@@ -32,6 +32,7 @@ impl<'a, R: JobRepository<'a>> JobService<R> {
         self.get(job_id)
     }
 
+    #[allow(dead_code)]
     pub fn run_pending(&mut self, processor: &JobProcessor) -> Result<Vec<Job<'a>>, JobError> {
         processor.run_pending(&mut self.repo)
     }
@@ -78,12 +79,12 @@ mod tests {
             Err(unavailable())
         }
 
-        fn claim_next(&self, worker: WorkerId) -> Result<Option<Job<'a>>, RepoError> {
-            todo!()
+        fn claim_next(&self, _worker: WorkerId) -> Result<Option<Job<'a>>, RepoError> {
+            Err(unavailable())
         }
 
-        fn events(&self, id: JobId) -> Result<Vec<JobEvent>, RepoError> {
-            todo!()
+        fn events(&self, _id: JobId) -> Result<Vec<JobEvent>, RepoError> {
+            Err(unavailable())
         }
     }
 
