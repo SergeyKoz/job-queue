@@ -10,10 +10,10 @@ pub enum RunError {
     FileRead(#[from] FileReadError),
     #[error(transparent)]
     Transition(#[from] TransitionError),
-    // #[error("No jobs")]
-    // NoJobs,
     #[error(transparent)]
     JobProcessing(#[from] JobError),
+    #[error(transparent)]
+    Config(#[from] ConfigError),
 }
 
 #[derive(Debug, Error)]
@@ -30,6 +30,19 @@ pub struct FileReadError {
     pub path: String,
     #[source]
     pub source: std::io::Error,
+}
+
+#[derive(Debug, Error)]
+pub enum ConfigError {
+    #[error("invalid {var}: {reason}")]
+    Invalid { var: &'static str, reason: String },
+    #[error("{var}={value} is out of range {min}..={max}")]
+    OutOfRange {
+        var: &'static str,
+        value: usize,
+        min: usize,
+        max: usize,
+    },
 }
 
 #[cfg(test)]

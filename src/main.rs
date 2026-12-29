@@ -12,6 +12,7 @@ use crate::application::query::{run, top_priority};
 use crate::application::tasks_stat::count_tasks_stat;
 use crate::domain::jobs::WorkerId;
 use crate::domain::query::TaskQuery;
+use crate::infrastructure::app_config::AppConfig;
 use crate::infrastructure::cli::{define_param, Command};
 use crate::infrastructure::csv_parser::parse_tasks;
 use crate::infrastructure::errors::RunError;
@@ -34,6 +35,13 @@ fn main() -> ExitCode {
 
 fn run_command() -> Result<(), RunError> {
     let command = define_param(1)?.parse::<Command>()?;
+
+    let config = AppConfig::from_env()?;
+
+    println!(
+        "Config: workers: {}; max attempts: {}; output format: {}",
+        config.workers, config.max_attempts, config.output_format,
+    );
 
     if command == Command::Preview {
         let path = define_param(2)?;

@@ -1,3 +1,4 @@
+pub mod app_config;
 pub mod cli;
 pub mod csv_parser;
 pub mod errors;

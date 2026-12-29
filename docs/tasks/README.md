@@ -12,3 +12,4 @@
 | 6 | Обробка помилок, модулі та організація коду | Шари проєкту й типізовані помилки | [умова](task-06-errors-modules/requirements.md) · [слайди](task-06-errors-modules/slides.pdf) |
 | 7 | Дженерики і трейти | `JobService` поверх трейту `JobRepository` | [умова](task-07-traits-generics/requirements.md) · [слайди](task-07-traits-generics/slides.pdf) |
 | 8 | Розумні вказівники та Interior Mutability | Потокобезпечне in-memory сховище | [умова](task-08-smart-pointers/requirements.md) · [слайди](task-08-smart-pointers/slides.pdf) |
+| 9 | Замикання, ітератори, serde та конфігурація | Конфіг `AppConfig` зі змінних середовища та JSON-вивід | [умова](task-09-iterators-closures-serde/requirements.md) · [слайди](task-09-iterators-closures-serde/slides.pdf) |
