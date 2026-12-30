@@ -1,0 +1,22 @@
+# Перевірка залежностей: `make deny` (https://embarkstudios.github.io/cargo-deny/)
+
+[advisories]
+# Вразливості з бази RustSec (тієї самої, що в `cargo audit`) завжди є помилкою
+yanked = "deny"
+
+[licenses]
+# Нову ліцензію додаємо сюди свідомо, після перевірки її умов
+allow = ["MIT", "Apache-2.0", "Unicode-3.0"]
+
+[licenses.private]
+# Власний пакет (publish = false) ліцензії не має
+ignore = true
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+
+[sources]
+# Лише crates.io, без git-залежностей і сторонніх реєстрів
+unknown-registry = "deny"
+unknown-git = "deny"

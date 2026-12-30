@@ -1,6 +1,14 @@
 use crate::domain::jobs::{Job, JobStatus};
+use serde::Serialize;
 
-pub fn calc_jobs_stat(jobs: &[Job]) -> (u32, u32, u32) {
+#[derive(Debug, Serialize)]
+pub struct JobsSummary {
+    pub succeeded: u32,
+    pub attempts: u32,
+    pub dead_lettered: u32,
+}
+
+pub fn calc_jobs_stat(jobs: &[Job]) -> JobsSummary {
     let dead_lettered = jobs
         .iter()
         .filter(|job| matches!(job.status(), JobStatus::DeadLettered { .. }))
@@ -13,5 +21,9 @@ pub fn calc_jobs_stat(jobs: &[Job]) -> (u32, u32, u32) {
 
     let attempts: u32 = jobs.iter().map(|job| job.attempts() as u32).sum();
 
-    (succeeded, dead_lettered, attempts)
+    JobsSummary {
+        succeeded,
+        dead_lettered,
+        attempts,
+    }
 }
