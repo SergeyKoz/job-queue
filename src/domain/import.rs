@@ -1,5 +1,4 @@
 use crate::domain::errors::ValidationError;
-use std::collections::HashMap;
 
 #[derive(PartialEq, Debug)]
 pub struct TaskRow<'a> {
@@ -62,12 +61,6 @@ impl<'a> NewJob<'a> {
             max_attempts,
         })
     }
-}
-
-pub struct ImportStats<'a> {
-    pub task_stat: HashMap<&'a str, u32>,
-    pub average_priority: f32,
-    pub max_max_attempts: u8,
 }
 
 #[cfg(test)]

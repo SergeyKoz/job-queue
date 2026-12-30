@@ -45,7 +45,8 @@
     "jetbrains": {
       "backend": "RustRover",
       "plugins": [
-        "com.anthropic.code.plugin"
+        "com.anthropic.code.plugin",
+        "name.kropp.intellij.makefile"
       ]
     }
   },

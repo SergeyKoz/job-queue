@@ -14,6 +14,8 @@ pub enum RunError {
     JobProcessing(#[from] JobError),
     #[error(transparent)]
     Config(#[from] ConfigError),
+    #[error(transparent)]
+    Render(#[from] serde_json::Error),
 }
 
 #[derive(Debug, Error)]
@@ -116,10 +118,4 @@ mod tests {
         ));
         assert_eq!(error.to_string(), "cannot cancel from pending");
     }
-
-    // #[test]
-    // fn run_error_no_jobs() {
-    //     assert_eq!(RunError::NoJobs.to_string(), "No jobs");
-    //     assert!(RunError::NoJobs.source().is_none());
-    // }
 }

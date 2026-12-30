@@ -1,3 +1,4 @@
+use crate::application::import_report::ImportReport;
 use crate::domain::errors::{RowError, RowErrorMessage};
 use crate::domain::import::NewJob;
 use crate::domain::import::TaskRow;
@@ -40,9 +41,9 @@ fn parse_row(index: usize, row: &str) -> Result<TaskRow<'_>, RowError> {
     }
 }
 
-pub fn parse_tasks(content: &str) -> (Vec<TaskRow<'_>>, Vec<RowError>) {
+pub fn parse_tasks(content: &str) -> ImportReport<'_> {
     let mut tasks = Vec::new();
-    let mut parse_errors = Vec::new();
+    let mut errors = Vec::new();
 
     for (index, row) in content.lines().enumerate() {
         if row.trim().is_empty() {
@@ -51,11 +52,11 @@ pub fn parse_tasks(content: &str) -> (Vec<TaskRow<'_>>, Vec<RowError>) {
 
         match parse_row(index + 1, row) {
             Ok(task) => tasks.push(task),
-            Err(error) => parse_errors.push(error),
+            Err(error) => errors.push(error),
         }
     }
 
-    (tasks, parse_errors)
+    ImportReport { tasks, errors }
 }
 
 #[cfg(test)]
@@ -71,12 +72,13 @@ mod tests {
 
     #[test]
     fn parse_valid_tasks() {
-        let (parsed, errors) = parse_tasks("kind1,1,2\nkind1,1,1\nkind2,1,1\nkind3,1,1");
+        let ImportReport { tasks, errors } =
+            parse_tasks("kind1,1,2\nkind1,1,1\nkind2,1,1\nkind3,1,1");
 
         assert!(errors.is_empty());
 
         assert_eq!(
-            parsed,
+            tasks,
             [
                 task("kind1", 1, 2),
                 task("kind1", 1, 1),
@@ -88,11 +90,11 @@ mod tests {
 
     #[test]
     fn parse_invalid_rows() {
-        let (parsed, errors) = parse_tasks(
+        let ImportReport { tasks, errors } = parse_tasks(
             "kind1,1,1\n\nkind1\nkind1,1\n,1,1\nkind1,_,1\nkind1,1,_\nkind1,-1,1\nkind1,1,-1",
         );
 
-        assert_eq!(parsed, [task("kind1", 1, 1)]);
+        assert_eq!(tasks, [task("kind1", 1, 1)]);
 
         assert_eq!(
             errors,
@@ -131,9 +133,10 @@ mod tests {
 
     #[test]
     fn parse_rows_failing_validation() {
-        let (parsed, errors) = parse_tasks("kind1,11,1\nkind1,1,0\nkind1,256,1\nkind1,1,256");
+        let ImportReport { tasks, errors } =
+            parse_tasks("kind1,11,1\nkind1,1,0\nkind1,256,1\nkind1,1,256");
 
-        assert!(parsed.is_empty());
+        assert!(tasks.is_empty());
 
         assert_eq!(
             errors,

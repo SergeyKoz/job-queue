@@ -2,14 +2,12 @@ mod application;
 mod domain;
 mod infrastructure;
 
-use std::error::Error;
-use std::process::ExitCode;
-
+use crate::application::import_report::ImportReport;
 use crate::application::jobs_processor::{Handler, JobProcessor};
 use crate::application::jobs_service::JobService;
 use crate::application::jobs_stat::calc_jobs_stat;
 use crate::application::query::{run, top_priority};
-use crate::application::tasks_stat::count_tasks_stat;
+// use crate::application::tasks_stat::count_tasks_stat;
 use crate::domain::jobs::WorkerId;
 use crate::domain::query::TaskQuery;
 use crate::infrastructure::app_config::AppConfig;
@@ -17,8 +15,11 @@ use crate::infrastructure::cli::{define_param, Command};
 use crate::infrastructure::csv_parser::parse_tasks;
 use crate::infrastructure::errors::RunError;
 use crate::infrastructure::file_reader::load_content;
+use crate::infrastructure::import_summary_renderer::render_import_summary;
 use crate::infrastructure::jobs_repository::InMemoryJobRepository;
-use crate::infrastructure::task_stat_renderer::render_tasks_stat;
+use crate::infrastructure::jobs_summary_renderer::render_jobs_summary;
+use std::error::Error;
+use std::process::ExitCode;
 
 fn main() -> ExitCode {
     match run_command() {
@@ -49,10 +50,12 @@ fn run_command() -> Result<(), RunError> {
         println!();
 
         let content = load_content(&path)?;
-        let (tasks, errors) = parse_tasks(&content);
-        let stat = count_tasks_stat(&tasks);
+        let import_report = parse_tasks(&content);
 
-        println!("{}", render_tasks_stat(&stat, &errors));
+        println!(
+            "{}",
+            render_import_summary(&import_report.summary(), &config.output_format)?
+        );
     }
 
     if command == Command::Find {
@@ -63,7 +66,7 @@ fn run_command() -> Result<(), RunError> {
         println!("Find kind: {}", kind);
 
         let content = load_content(&path)?;
-        let (tasks, _) = parse_tasks(&content);
+        let ImportReport { tasks, errors: _ } = parse_tasks(&content);
 
         let query = TaskQuery {
             kind: Some(&kind),
@@ -82,7 +85,7 @@ fn run_command() -> Result<(), RunError> {
         println!("Reading file: {}", path);
 
         let content = load_content(&path)?;
-        let (tasks, _) = parse_tasks(&content);
+        let ImportReport { tasks, errors: _ } = parse_tasks(&content);
 
         let handler = Handler(|kind: &str, attempt: u8| -> Result<bool, String> {
             match (kind, attempt) {
@@ -110,17 +113,17 @@ fn run_command() -> Result<(), RunError> {
             }
         }
 
-        let (succeeded, dead_lettered, attempts) = calc_jobs_stat(&done);
-
         if let Some(job) = done.first() {
             if let Err(error) = service.cancel(*job.id()) {
                 println!("Cancel error: {}", error);
             }
         }
 
+        let jobs_summary = calc_jobs_stat(&done);
+
         println!(
-            "{} задача Succeeded, {} DeadLettered {} спроб загалом",
-            succeeded, dead_lettered, attempts
+            "{}",
+            render_jobs_summary(&jobs_summary, &config.output_format)?
         );
     }
 
